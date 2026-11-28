@@ -1,0 +1,14 @@
+<?php
+$title='Tester le direct';require dirname(__DIR__,2).'/layouts/header.php';
+$h=static fn(mixed $value):string=>htmlspecialchars((string)$value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+$playerUrl=(string)$channel['stream_url'];if(str_ends_with(strtolower(parse_url($playerUrl,PHP_URL_HOST)??''),'.trycloudflare.com'))$playerUrl.=(str_contains($playerUrl,'?')?'&':'?').'cookieCheck=1';
+?>
+<p class="crumb">Administration / Chaînes / Tester le direct</p><div class="page-head"><div><h1><?=$h($channel['name']?:$channel['slug'])?></h1><p class="muted">Ce contrôle ne modifie jamais l’URL enregistrée.</p></div><a class="button secondary" href="/admin/channels/<?=(int)$channel['id']?>/edit">Modifier</a></div>
+<section class="details">
+<div><dt>URL testée</dt><dd><?=$h($diagnostic['url'])?></dd></div><div><dt>Code HTTP</dt><dd><?=(int)$diagnostic['http_code']?></dd></div>
+<div><dt>Type de contenu</dt><dd><?=$h($diagnostic['content_type']??'Non disponible')?></dd></div><div><dt>Manifeste #EXTM3U</dt><dd><?=$diagnostic['manifest']?'Valide':'Invalide'?></dd></div>
+<div><dt>Segment récent</dt><dd><?=$diagnostic['segment']?'Accessible':'Inaccessible'?></dd></div><div><dt>Résolution</dt><dd><?=$h($diagnostic['resolution']??'Non annoncée')?></dd></div>
+<div><dt>Date du test</dt><dd><?=$h($diagnostic['checked_at'])?></dd></div><div><dt>Résultat</dt><dd><span class="badge <?=$diagnostic['status']==='live'?'online':'offline'?>"><?=$diagnostic['status']==='live'?'Chaîne en ligne':'Chaîne hors ligne'?></span></dd></div>
+</section><p class="<?=$diagnostic['status']==='live'?'flash success':'alert'?>"><?=$h($diagnostic['message'])?></p>
+<?php if($diagnostic['status']==='live'):?><section class="stream-preview" data-hls="<?=$h($playerUrl)?>"><div class="stream-message">Chargement du direct…</div><video controls playsinline></video><button type="button" class="retry">Réessayer</button></section><script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script><script>const box=document.querySelector('.stream-preview'),video=box.querySelector('video'),msg=box.querySelector('.stream-message');let hls;function start(){if(hls)hls.destroy();msg.textContent='Chargement du direct…';const url=box.dataset.hls;if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;video.play().catch(()=>{});return}if(window.Hls&&Hls.isSupported()){hls=new Hls({manifestLoadingTimeOut:8000});hls.loadSource(url);hls.attachMedia(video);hls.on(Hls.Events.MANIFEST_PARSED,()=>{msg.textContent='Le flux est disponible.';video.play().catch(()=>{})});hls.on(Hls.Events.ERROR,(_,d)=>{if(d.fatal)msg.textContent='Lecture interrompue : réessayez.'})}else msg.textContent='Lecture HLS non prise en charge.'}box.querySelector('.retry').onclick=start;start();</script><?php endif;?>
+<?php require dirname(__DIR__,2).'/layouts/footer.php';?>

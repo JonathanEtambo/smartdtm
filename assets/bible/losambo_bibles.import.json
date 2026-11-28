@@ -1,0 +1,23 @@
+{
+  "search": "FTS5",
+  "translations": [
+    {
+      "translation": "fraLSG",
+      "books": 66,
+      "verses": 31170,
+      "archive_sha256": "fcdeac5aa1ebf857835a41bfa11f8fe5685c31ea602418a2998d4c870488f54b"
+    },
+    {
+      "translation": "lin",
+      "books": 66,
+      "verses": 31169,
+      "archive_sha256": "56ddf9e3d12f372072e1b75f93744a703a8c6647031ea47829b11c1c3dc17afe"
+    },
+    {
+      "translation": "engwebp",
+      "books": 66,
+      "verses": 31103,
+      "archive_sha256": "7ebe6b7dc416ce63691d1a3889a06f841ccb7f414ada69be82da891f4b9be44f"
+    }
+  ]
+}

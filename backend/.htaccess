@@ -1,0 +1,23 @@
+Options -Indexes
+DirectoryIndex index.php index.html
+RewriteEngine On
+
+RewriteRule ^(?:app|bin|bootstrap|config|database|storage|tests)(?:/|$) - [F,L,NC]
+RewriteRule ^(?:\.env|\.git|composer\.(?:json|lock)|phpunit\.xml)$ - [F,L,NC]
+
+RewriteRule ^assets/(.*)$ public/assets/$1 [L,NC]
+RewriteRule ^uploads/(.*)$ public/uploads/$1 [L,NC]
+RewriteRule ^setup(?:/(.*))?$ public/setup/index.php [QSA,L,NC]
+
+RewriteCond %{REQUEST_URI} !^/public/ [NC]
+RewriteRule ^ index.php [QSA,L]
+
+<IfModule mod_headers.c>
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+<FilesMatch "^\.(env|git)">
+Require all denied
+</FilesMatch>

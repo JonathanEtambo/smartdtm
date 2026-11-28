@@ -1,0 +1,1 @@
+</main><footer class="admin-footer"><span>SmartDTM</span><span>Administration sécurisée</span></footer><script src="/assets/admin.js?v=<?= rawurlencode(CHBP_ASSET_VERSION) ?>" defer></script></body></html>

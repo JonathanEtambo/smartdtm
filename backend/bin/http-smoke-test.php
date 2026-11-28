@@ -1,0 +1,3 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'){http_response_code(404);exit;}$base=rtrim($argv[1]??'','/');if(!filter_var($base,FILTER_VALIDATE_URL)){fwrite(STDERR,"Usage: php bin/http-smoke-test.php https://api.domaine.com\n");exit(2);}$paths=['/api/v1/health','/api/v1/config','/api/v1/home','/api/v1/channels','/api/v1/programs','/api/v1/replays','/api/v1/categories','/api/v1/news','/api/v1/search?q=innovation','/admin/login'];$failed=0;foreach($paths as $path){$context=stream_context_create(['http'=>['timeout'=>10,'ignore_errors'=>true]]);$body=@file_get_contents($base.$path,false,$context);$status=$http_response_header[0]??'';$ok=is_string($body)&&str_contains($status,'200');echo($ok?'PASS ':'FAIL ').$path.' '.$status."\n";if(!$ok)$failed++;}exit($failed?1:0);

@@ -1,0 +1,3 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'){http_response_code(404);exit;}$config=require dirname(__DIR__).'/bootstrap/app.php';$checks=['PHP >= 8.1'=>PHP_VERSION_ID>=80100,'PDO'=>extension_loaded('pdo'),'PDO MySQL'=>extension_loaded('pdo_mysql'),'JSON'=>extension_loaded('json'),'mbstring'=>extension_loaded('mbstring'),'fileinfo'=>extension_loaded('fileinfo'),'GD (optionnel)'=>extension_loaded('gd'),'.env'=>is_file(dirname(__DIR__).'/.env'),'storage writable'=>is_writable(dirname(__DIR__).'/storage')];foreach($checks as $label=>$ok)echo($ok?'OK  ':'FAIL')." $label\n";try{Chbp\Services\Database::connect($config)->query('SELECT 1');echo "OK   Connexion MySQL\n";}catch(Throwable $e){echo "FAIL Connexion MySQL\n";}

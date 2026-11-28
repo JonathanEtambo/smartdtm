@@ -1,0 +1,21 @@
+logLevel: info
+logDestinations: [stdout, file]
+logFile: logs/mediamtx.log
+readTimeout: 10s
+writeTimeout: 10s
+rtmp: yes
+rtmpAddress: :1935
+hls: yes
+hlsAddress: 127.0.0.1:8888
+hlsAlwaysRemux: yes
+hlsSegmentCount: 7
+hlsSegmentDuration: 2s
+api: no
+metrics: no
+pprof: no
+paths:
+  chbp-tv:
+    source: publisher
+    sourceOnDemand: no
+  all_others:
+    source: publisher

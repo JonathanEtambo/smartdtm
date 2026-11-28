@@ -1,0 +1,14 @@
+# Jalon YouTube 1 — état des lieux avant modification
+
+22 octobre 2026. Lecture du dépôt et de `LOSAMBO_MIGRATION_AUDIT.md` ; aucune connexion à la base ni à YouTube. Les deux documents de conception de phase 2 déjà présents sont conservés comme propositions historiques. Le nouveau mandat autorise l'implémentation du jalon YouTube.
+
+- Flutter : `lib/app/app.dart` / `lib/features/home/presentation/screens.dart`, Riverpod, GoRouter. Navigation accueil/direct/programmes/rediffusions/paramètres. Le lecteur `common_video_player.dart` traite HLS/MP4, sans lecteur YouTube. Préserver ce lecteur et les routes historiques ; activer le nouveau catalogue par option de compilation.
+- PHP : autoload maison `backend/bootstrap/autoload.php`, environnement `bootstrap/app.php`, routeur `public/index.php`, services/repos/vues. Aucun `composer.json` constaté ; cURL, JSON et PDO sont disponibles dans le PHP local. Pas besoin de Guzzle.
+- API : `/api/v1`, enveloppe `success,data,meta,error`, `Response::json/error`. Ajouter les routes demandées `/api/youtube` séparément, sans changer les contrats existants.
+- Base : 001–011, tables `tenants`, chaînes, programmes, rediffusions et traductions. Le modèle est déjà multi-tenant ; le produit est configuré pour une première église. `church_id` référencera `tenants.id`, sans table d'églises parallèle ; les lignes non affectées restent invisibles publiquement.
+- Administration : session PHP, permissions statiques et CSRF. Le nouveau module devra revalider le compte en base, borner les mutations au tenant et vérifier un jeton CSRF non vide. La gestion des rôles historique présente des risques documentés ; limiter l'attribution des rôles avant d'exposer la nouvelle permission.
+- Dépendances : `video_player` 2.10.1, pas de WebView ni lecteur YouTube. Intégration envisagée : wrapper de l'IFrame officiel compatible avec le SDK installé, plus ouverture externe officielle. Le wrapper Flutter n'est pas un SDK édité par Google ; sa recette réelle demeure nécessaire.
+
+Conserver : modules HLS/MP4, MediaMTX, Node, IPTV, sous-titrage, tables historiques et identifiants applicatifs. Modifier : configuration backend/exemple, branchement routes/menu, navigation Flutter sous flag, dépendances et verrou. Créer : migration 012 additive, services YouTube/cURL/quota/cache/verrou, repository, contrôleur/vues admin/API, CLI, module Flutter YouTube, tests mockés, guide et rapport final. Aucun déploiement ni migration exécutée dans ce jalon.
+
+Point de quota vérifié : la documentation Google consultée le 22 octobre indique désormais un bucket `search.list` distinct. Le mandat mentionne le modèle historique à 100 unités par recherche. Garder par défaut une estimation conservatrice à 100 plus une limite indépendante de 80 appels, et documenter la configuration selon la console du projet. Source : [quota officiel](https://developers.google.com/youtube/v3/determine_quota_cost).

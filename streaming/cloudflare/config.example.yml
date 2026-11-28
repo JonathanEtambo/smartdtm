@@ -1,0 +1,6 @@
+tunnel: chbp-live
+credentials-file: C:\Users\USERNAME\.cloudflared\TUNNEL_ID.json
+ingress:
+  - hostname: live.fermekilo6.com
+    service: http://127.0.0.1:8888
+  - service: http_status:404

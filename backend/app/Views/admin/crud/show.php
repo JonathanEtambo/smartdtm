@@ -1,0 +1,5 @@
+<?php use Chbp\Security\Csrf;$title='Détail '.$module;require dirname(__DIR__,2).'/layouts/header.php';?>
+<div class="page-head"><div><p class="crumb">Administration / <?=htmlspecialchars($module)?> / #<?=(int)$item['id']?></p><h1>Détail</h1></div><a class="button" href="/admin/<?=$module?>/<?=(int)$item['id']?>/edit">Modifier</a></div>
+<dl class="details"><?php foreach($item as $key=>$value):if($key==='password_hash')continue;?><div><dt><?=htmlspecialchars(str_replace('_',' ',$key))?></dt><dd><?=htmlspecialchars(is_scalar($value)?(string)$value:'—')?></dd></div><?php endforeach;?></dl>
+<?php if($module==='channels'):?><div class="actions"><a class="button" href="/admin/channels/<?=(int)$item['id']?>/preview">Prévisualiser le direct</a><button type="button" data-copy-stream="<?=htmlspecialchars((string)($item['stream_url']??''),ENT_QUOTES)?>">Copier le lien</button></div><?php endif;?>
+<form method="post" action="/admin/<?=$module?>/<?=(int)$item['id']?>/archive" onsubmit="return confirm('Confirmer cette action ?')"><?=Csrf::field()?><button class="danger">Archiver</button></form><?php require dirname(__DIR__,2).'/layouts/footer.php';?>

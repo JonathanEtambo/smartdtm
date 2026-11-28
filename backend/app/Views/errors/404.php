@@ -1,0 +1,1 @@
+<?php $title='Page introuvable';require dirname(__DIR__).'/layouts/header.php';?><h1>Page introuvable</h1><p>La ressource demandée n’existe pas.</p><?php require dirname(__DIR__).'/layouts/footer.php';?>

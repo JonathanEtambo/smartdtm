@@ -1,0 +1,14 @@
+services:
+  subtitle-engine:
+    build: .
+    env_file: .env
+    ports: ["8000:8000"]
+    restart: unless-stopped
+    depends_on:
+      - libretranslate
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    ports: ["5000:5000"]
+    environment:
+      LT_LOAD_ONLY: fr,en,ru
+    restart: unless-stopped
