@@ -1,27 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../core/constants/app_assets.dart';
-import '../../../core/config/environment.dart';
 import '../../../core/storage/preferences.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../bible/data/local_bible_store.dart';
+import '../../replays/presentation/my_dtm_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key, this.packageInfo, this.phoneLauncher});
+  const SettingsScreen({super.key, this.packageInfo, this.phoneLauncher, this.socialLauncher});
   final Future<PackageInfo>? packageInfo;
   final Future<bool> Function(Uri)? phoneLauncher;
+  final Future<bool> Function(Uri)? socialLauncher;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  Map<String, String> _serviceState = const {};
-  bool _checkingServices = false;
   late final Future<PackageInfo> _packageInfo =
       widget.packageInfo ?? PackageInfo.fromPlatform();
 
@@ -146,17 +145,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _panel(Widget child) => Card(
     margin: EdgeInsets.zero,
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(22),
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
     child: Padding(padding: const EdgeInsets.all(16), child: child),
   );
 
   Widget _identityHeader() => Container(
     key: const Key('settings-brand-header'),
     width: double.infinity,
-    padding: const EdgeInsets.all(22),
+    padding: const EdgeInsets.all(28),
     decoration: BoxDecoration(
-      color: AppColors.deepNavy,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: AppColors.premiumGold.withValues(alpha: .4)),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF071321), Color(0xFF173B61)],
+      ),
+      borderRadius: BorderRadius.circular(26),
     ),
     child: Row(
       children: [
@@ -302,151 +309,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ),
   );
 
-  Widget _support() {
-    return _panel(
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.support_agent, size: 32),
-        title: Text(_text('Assistance', 'Support', 'Поддержка')),
-        subtitle: Text(
-          _text(
-            'Les coordonnées officielles SmartDTM seront affichées dès leur validation.',
-            'Official SmartDTM contact details will appear after validation.',
-            'Официальные контакты SmartDTM появятся после подтверждения.',
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _checkServices() async {
-    if (_checkingServices) return;
-    setState(() => _checkingServices = true);
-    final api = ApiConfig.forEnvironment(activeEnvironment).baseUrl;
-    const youtubeOverride = String.fromEnvironment(
-      'SMARTDTM_YOUTUBE_API_BASE_URL',
-    );
-    final youtube = youtubeOverride.isNotEmpty
-        ? youtubeOverride
-        : api.replaceFirst(RegExp(r'/api/v1/?$'), '/api/youtube');
-    final endpoints = <String, String>{
-      'API': api,
-      'VOD': VodConfig.apiBaseUrl,
-      'YouTube': youtube,
-    };
-    final states = <String, String>{};
-    final client = http.Client();
-    try {
-      for (final entry in endpoints.entries) {
-        final uri = Uri.tryParse(entry.value);
-        if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
-          states[entry.key] = 'Non configurée';
-          continue;
-        }
-        final path = entry.key == 'YouTube'
-            ? '/live'
-            : (entry.key == 'VOD' ? '/replays?per_page=1' : '/health');
-        try {
-          final response = await client
-              .get(Uri.parse('${entry.value}$path'))
-              .timeout(const Duration(seconds: 8));
-          states[entry.key] = response.statusCode == 200
-              ? 'HTTP 200'
-              : 'HTTP ${response.statusCode}';
-        } catch (_) {
-          states[entry.key] = 'Connexion impossible';
-        }
-      }
-    } finally {
-      client.close();
-      if (mounted) {
-        setState(() {
-          _serviceState = states;
-          _checkingServices = false;
-        });
-      }
-    }
-  }
-
-  Widget _apiDiagnostics() {
-    final api = ApiConfig.forEnvironment(activeEnvironment).baseUrl;
-    const youtubeOverride = String.fromEnvironment(
-      'SMARTDTM_YOUTUBE_API_BASE_URL',
-    );
-    const playerOrigin = String.fromEnvironment('SMARTDTM_PLAYER_ORIGIN');
-    final youtube = youtubeOverride.isNotEmpty
-        ? youtubeOverride
-        : api.replaceFirst(RegExp(r'/api/v1/?$'), '/api/youtube');
-    final endpoints = <String, String>{
-      'API': api,
-      'VOD': VodConfig.apiBaseUrl,
-      'YouTube': youtube,
-      'Lecteur': playerOrigin,
-    };
-    String label(String value) {
-      final uri = Uri.tryParse(value);
-      return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty
-          ? '${uri.origin}${uri.path}'
-          : 'Non configurée';
-    }
-
-    return _panel(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Connexion SmartDTM'),
-          for (final entry in endpoints.entries)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(entry.key),
-              subtitle: Text(label(entry.value)),
-              trailing: entry.key == 'Lecteur'
-                  ? null
-                  : Text(_serviceState[entry.key] ?? 'Non testée'),
-            ),
-          OutlinedButton.icon(
-            onPressed: _checkingServices ? null : _checkServices,
-            icon: const Icon(Icons.wifi_tethering),
-            label: const Text('Tester les services'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _about() => _panel(
     Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Center(
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Image.asset(
-              AppAssets.logo,
-              width: 210,
-              height: 70,
-              fit: BoxFit.contain,
-              semanticLabel: 'Logo SmartDTM',
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: Text(
-            'SmartDTM',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Center(
-          child: FutureBuilder<PackageInfo>(
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.verified_outlined),
+          title: const Text('SmartDTM'),
+          subtitle: FutureBuilder<PackageInfo>(
             future: _packageInfo,
             builder: (context, snapshot) {
               if (!snapshot.hasData) {
@@ -467,7 +338,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
           ),
         ),
-        const Divider(height: 28),
+        const Divider(height: 20),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.menu_book_outlined),
@@ -501,6 +372,94 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ),
   );
 
+  Future<void> _openSocial(String url) async {
+    var opened = false;
+    try {
+      final uri = Uri.parse(url);
+      opened = await (widget.socialLauncher?.call(uri) ??
+          launchUrl(uri, mode: LaunchMode.externalApplication));
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_text(
+          'Impossible d’ouvrir ce réseau social.',
+          'Could not open this social network.',
+          'Не удалось открыть социальную сеть.',
+        )),
+      ));
+    }
+  }
+
+  Widget _socialMedia() {
+    final links = [
+      (name: 'WhatsApp', icon: Icons.forum_rounded, color: const Color(0xFF16835B),
+        url: 'https://whatsapp.com/channel/0029Vb6yPB3DZ4LgSBgg7H1h'),
+      (name: 'Facebook', icon: Icons.facebook_rounded, color: const Color(0xFF1877F2),
+        url: 'https://www.facebook.com/share/1DCV2ex8HD/'),
+      (name: 'Instagram', icon: Icons.camera_alt_rounded, color: const Color(0xFFC13584),
+        url: 'https://www.instagram.com/eglisedtm?knvt=MTlnNWdwcGRzbXE2bg=='),
+      (name: 'YouTube', icon: Icons.play_arrow_rounded, color: const Color(0xFFD9232E),
+        url: 'https://youtube.com/@eglisedtm?si=zdBf4EF5Xg2b6QMX'),
+      (name: 'TikTok', icon: Icons.music_note_rounded, color: const Color(0xFF172238),
+        url: 'https://www.tiktok.com/@eglisedtm?_r=1&_t=ZS-9BqS64ofDjY'),
+      (name: 'X', icon: Icons.close_rounded, color: const Color(0xFF172238),
+        url: 'https://x.com/eglisedtm'),
+    ];
+    return _panel(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(_text(
+          'Retrouvez les actualités de l’Église DTM sur ses réseaux officiels.',
+          'Follow Église DTM on its official social channels.',
+          'Следите за новостями церкви DTM в официальных социальных сетях.',
+        ), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 16),
+        LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 780 ? 6 :
+              constraints.maxWidth >= 500 ? 3 : 2;
+          final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+          return Wrap(
+            spacing: 10, runSpacing: 10,
+            children: [for (final link in links)
+              SizedBox(
+                width: width,
+                child: Material(
+                  color: Theme.of(context).colorScheme.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: Key('settings-social-${link.name.toLowerCase()}'),
+                    onTap: () => _openSocial(link.url),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+                      child: Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 19,
+                            backgroundColor: link.color,
+                            child: Icon(link.icon, color: Colors.white, size: 22),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(link.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }),
+      ],
+    ));
+  }
+
   Widget _footer() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 30, 16, 18),
     child: Column(
@@ -523,43 +482,84 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) => SafeArea(
     child: Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 840),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-          children: [
-            _identityHeader(),
-            _panel(
-              ListTile(
-                leading: const Icon(Icons.groups_outlined),
-                title: Text(
-                  _text(
-                    'Rejoindre un département',
-                    'Join a department',
-                    'Присоединиться к отделу',
-                  ),
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 760;
+            final preferences = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sectionTitle(_text('Préférences', 'Preferences', 'Настройки')),
+                _preferences(),
+              ],
+            );
+            final local = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sectionTitle(
+                  _text('Données locales', 'Local data', 'Локальные данные'),
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DepartmentScreen(),
-                  ),
-                ),
+                _localData(),
+              ],
+            );
+            return ListView(
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 28 : 16,
+                vertical: wide ? 28 : 16,
               ),
-            ),
-            _sectionTitle(_text('Préférences', 'Preferences', 'Настройки')),
-            _preferences(),
-            _sectionTitle(_text('Connexion', 'Connection', 'Подключение')),
-            _apiDiagnostics(),
-            _sectionTitle(
-              _text('Données locales', 'Local data', 'Локальные данные'),
-            ),
-            _localData(),
-            _sectionTitle(_text('Assistance', 'Support', 'Поддержка')),
-            _support(),
-            _sectionTitle(_text('À propos', 'About', 'О приложении')),
-            _about(),
-            _footer(),
-          ],
+              children: [
+                _identityHeader(),
+                const SizedBox(height: 16),
+                _panel(
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(
+                      backgroundColor: AppColors.deepNavy,
+                      child: Icon(
+                        Icons.person_outline,
+                        color: AppColors.premiumGold,
+                      ),
+                    ),
+                    title: const Text(
+                      'My DTM',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      _text(
+                        'Mon profil et mon espace personnel',
+                        'My profile and personal space',
+                        'Мой профиль и личное пространство',
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MyDtmScreen(),
+                      ),
+                    ),
+                  ),
+                ),
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: preferences),
+                      const SizedBox(width: 18),
+                      Expanded(child: local),
+                    ],
+                  )
+                else ...[
+                  preferences,
+                  local,
+                ],
+                _sectionTitle(_text('Réseaux sociaux', 'Social networks', 'Социальные сети')),
+                _socialMedia(),
+                _sectionTitle(_text('À propos', 'About', 'О приложении')),
+                _about(),
+                _footer(),
+              ],
+            );
+          },
         ),
       ),
     ),

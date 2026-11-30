@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../channels/presentation/channel_screens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
@@ -17,8 +16,10 @@ import '../../replays/data/mock_data.dart';
 import '../../replays/domain/media_models.dart';
 import '../../replays/presentation/replay_providers.dart';
 import '../../replays/presentation/vod_playlists.dart';
-import '../../replays/presentation/hosted_video_player.dart';
+import '../../replays/presentation/offline_preferred_player.dart';
+import '../../replays/presentation/replay_video_actions.dart';
 import '../../bible/presentation/notes_screen.dart';
+import '../../bible/data/local_bible_store.dart';
 import '../../video_player/common_video_player.dart';
 import 'premium_broadcast_hero.dart';
 import '../../youtube/presentation/youtube_catalog_screen.dart';
@@ -228,7 +229,12 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final t = l10n(context);
     final pages = [
-      YoutubeCatalogScreen(section: YoutubeSection.home, active: index == 0),
+      YoutubeCatalogScreen(
+        section: YoutubeSection.home,
+        active: index == 0,
+        onOpenVideos: () => _select(2),
+        onOpenLive: () => _select(1),
+      ),
       YoutubeCatalogScreen(section: YoutubeSection.live, active: index == 1),
       const ReplaysScreen(),
       _bibleVisited ? const BibleScreen() : const SizedBox.shrink(),
@@ -260,6 +266,7 @@ class _MainShellState extends State<MainShell> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 900;
+        final expandedRail = constraints.maxWidth >= 1280;
         return Scaffold(
           body: wide
               ? Row(
@@ -267,10 +274,47 @@ class _MainShellState extends State<MainShell> {
                     NavigationRail(
                       selectedIndex: index,
                       onDestinationSelected: _select,
-                      labelType: NavigationRailLabelType.all,
-                      leading: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: ChbpLogo(size: 54),
+                      extended: expandedRail,
+                      minWidth: 82,
+                      minExtendedWidth: 224,
+                      backgroundColor: AppColors.deepNavy,
+                      indicatorColor: AppColors.premiumGold,
+                      selectedIconTheme: const IconThemeData(
+                        color: AppColors.deepNavy,
+                      ),
+                      unselectedIconTheme: const IconThemeData(
+                        color: Color(0xFFC9D6E5),
+                      ),
+                      selectedLabelTextStyle: const TextStyle(
+                        color: AppColors.premiumGold,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                      unselectedLabelTextStyle: const TextStyle(
+                        color: Color(0xFFC9D6E5),
+                        fontSize: 13,
+                      ),
+                      labelType: expandedRail
+                          ? NavigationRailLabelType.none
+                          : NavigationRailLabelType.all,
+                      leading: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 26, 16, 32),
+                        child: expandedRail
+                            ? const Row(
+                                children: [
+                                  ChbpLogo(size: 48),
+                                  SizedBox(width: 12),
+                                  Text(
+                                    'SmartDTM',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : const ChbpLogo(size: 48),
                       ),
                       destinations: List.generate(
                         labels.length,
@@ -608,7 +652,16 @@ class _ReplaysState extends ConsumerState<ReplaysScreen> {
   Widget build(BuildContext context) {
     final t = l10n(context), catalogue = ref.watch(replayCatalogueProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(t.replays)),
+      appBar: AppBar(
+        title: Text(t.replays),
+        actions: [
+          IconButton(
+            tooltip: 'Mes téléchargements',
+            onPressed: () => context.push('/downloads'),
+            icon: const Icon(Icons.download_done_outlined),
+          ),
+        ],
+      ),
       body: catalogue.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(
@@ -642,73 +695,95 @@ class _ReplaysState extends ConsumerState<ReplaysScreen> {
           }
           return RefreshIndicator(
             onRefresh: _refresh,
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        const VodPlaylistStrip(),
-                        TextField(
-                          onChanged: (v) => setState(() => query = v),
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search),
-                            hintText: t.searchHint,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children:
-                                [
-                                      ('all', t.all),
-                                      ('recent', t.recent),
-                                      ('popular', t.popular),
-                                    ]
-                                    .map(
-                                      (e) => Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 8,
-                                        ),
-                                        child: ChoiceChip(
-                                          label: Text(e.$2),
-                                          selected: filter == e.$1,
-                                          onSelected: (_) =>
-                                              setState(() => filter = e.$1),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                items.isEmpty
-                    ? SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Center(child: Text(t.noReplay)),
-                      )
-                    : SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        sliver: SliverGrid(
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 360,
-                                mainAxisExtent: 285,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final side = (constraints.maxWidth - 1320) / 2;
+                final inset = side > 24 ? side : 24.0;
+                return CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(inset, 24, inset, 18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Vidéos de votre église',
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Retrouvez les rediffusions et playlists publiées.',
+                              style: TextStyle(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
-                          delegate: SliverChildBuilderDelegate(
-                            (c, i) => ReplayCard(replay: items[i]),
-                            childCount: items.length,
-                          ),
+                            ),
+                            const SizedBox(height: 22),
+                            const VodPlaylistStrip(),
+                            TextField(
+                              onChanged: (v) => setState(() => query = v),
+                              decoration: InputDecoration(
+                                prefixIcon: const Icon(Icons.search),
+                                hintText: t.searchHint,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children:
+                                    [
+                                          ('all', t.all),
+                                          ('recent', t.recent),
+                                          ('popular', t.popular),
+                                        ]
+                                        .map(
+                                          (e) => Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            child: ChoiceChip(
+                                              label: Text(e.$2),
+                                              selected: filter == e.$1,
+                                              onSelected: (_) =>
+                                                  setState(() => filter = e.$1),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-              ],
+                    ),
+                    items.isEmpty
+                        ? SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(child: Text(t.noReplay)),
+                          )
+                        : SliverPadding(
+                            padding: EdgeInsets.fromLTRB(inset, 0, inset, 24),
+                            sliver: SliverGrid(
+                              gridDelegate:
+                                  const SliverGridDelegateWithMaxCrossAxisExtent(
+                                    maxCrossAxisExtent: 360,
+                                    mainAxisExtent: 315,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                  ),
+                              delegate: SliverChildBuilderDelegate(
+                                (c, i) => ReplayCard(replay: items[i]),
+                                childCount: items.length,
+                              ),
+                            ),
+                          ),
+                  ],
+                );
+              },
             ),
           );
         },
@@ -722,7 +797,7 @@ class ReplayStrip extends StatelessWidget {
   final List<Replay> items;
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 285,
+    height: 315,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: items.length,
@@ -740,59 +815,123 @@ class ReplayCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final position = ref.watch(playbackProvider)[replay.id] ?? 0;
     return Card(
+      color: const Color(0xFF10243E),
+      clipBehavior: Clip.antiAlias,
+      elevation: 4,
       child: InkWell(
+        hoverColor: const Color(0xFF214267),
         onTap: () => context.push('/replay/${replay.id}'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Container(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                child: replay.thumbnailUrl.isEmpty
-                    ? Center(
-                        child: Icon(
-                          Icons.play_circle,
-                          size: 60,
-                          color: Theme.of(context).colorScheme.primary,
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: const Color(0xFF071321),
+                    child: replay.thumbnailUrl.isEmpty
+                        ? const Icon(
+                            Icons.ondemand_video,
+                            size: 54,
+                            color: Colors.white70,
+                          )
+                        : Image.network(
+                            replay.thumbnailUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.ondemand_video,
+                              size: 54,
+                              color: Colors.white70,
+                            ),
+                          ),
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0x99071321)],
+                      ),
+                    ),
+                  ),
+                  const Center(
+                    child: Icon(
+                      Icons.play_circle_fill_rounded,
+                      size: 54,
+                      color: Color(0xFFD4AA68),
+                    ),
+                  ),
+                  Positioned(
+                    right: 10,
+                    bottom: 10,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC071321),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 4,
                         ),
-                      )
-                    : Image.network(
-                        replay.thumbnailUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Center(
-                          child: Icon(Icons.play_circle, size: 60),
+                        child: Text(
+                          clock(replay.duration),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (position > 0 && replay.duration.inSeconds > 0)
               LinearProgressIndicator(
                 value: (position / replay.duration.inSeconds).clamp(0, 1),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          replay.title.resolve(lang(context)),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          '${replay.categoryName.resolve(lang(context))} · ${clock(replay.duration)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            replay.title.resolve(lang(context)),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            replay.broadcastDate.year > 1970
+                                ? DateFormat.yMd(
+                                    lang(context),
+                                  ).format(replay.broadcastDate)
+                                : 'Date non disponible',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFFA9BDD5)),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    ReplayVideoActions(
+                      replay: replay,
+                      compact: true,
+                      onPlay: () => context.push('/watch/${replay.id}'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -810,7 +949,12 @@ class ReplayDetailScreen extends ConsumerWidget {
     final state = ref.watch(replayDetailsProvider(id));
     final t = l10n(context);
     return Scaffold(
-      appBar: AppBar(title: Text(t.showDetails)),
+      appBar: AppBar(
+        backgroundColor: AppColors.deepNavy,
+        foregroundColor: Colors.white,
+        title: Text(t.showDetails,
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(
@@ -829,77 +973,227 @@ class ReplayDetailScreen extends ConsumerWidget {
 class _ReplayDetails extends ConsumerWidget {
   const _ReplayDetails({required this.replay});
   final Replay replay;
+
+  Widget _detailLine(BuildContext context, IconData icon, String label, String value) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: AppColors.matteGold),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+                    letterSpacing: 1, color: colors.onSurfaceVariant)),
+                const SizedBox(height: 3),
+                Text(value, style: TextStyle(color: colors.onSurface,
+                    fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = replay.id;
     final t = l10n(context);
     final language = lang(context);
     final position = ref.watch(playbackProvider)[id] ?? 0;
-    return ListView(
-      children: [
-        Container(
-          height: 230,
-          color: Theme.of(context).colorScheme.primaryContainer,
-          child: replay.thumbnailUrl.isEmpty
-              ? const Icon(Icons.ondemand_video, size: 100)
-              : Image.network(
-                  replay.thumbnailUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) =>
-                      const Icon(Icons.ondemand_video, size: 100),
-                ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(20),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = replay.title.resolve(language);
+    final category = replay.categoryName.resolve(language).trim();
+    final shortDescription = replay.shortDescription.resolve(language).trim();
+    final fullDescription = replay.fullDescription.resolve(language).trim();
+    final description = fullDescription.isNotEmpty ? fullDescription : shortDescription;
+    final imageUrl = replay.bannerUrl.isNotEmpty ? replay.bannerUrl : replay.thumbnailUrl;
+    final date = replay.broadcastDate.year > 1970
+        ? DateFormat.yMMMMd(language).format(replay.broadcastDate)
+        : 'Date non disponible';
+    final dark = theme.brightness == Brightness.dark;
+    final panelColor = dark ? AppColors.darkSurface : Colors.white;
+    final borderColor = dark ? Colors.white12 : AppColors.deepNavy.withValues(alpha: .09);
+
+    return LayoutBuilder(
+      builder: (context, limits) {
+        final narrow = limits.maxWidth < 760;
+        final inset = limits.maxWidth < 480 ? 16.0 : 28.0;
+        final info = Container(
+          padding: EdgeInsets.all(narrow ? 20 : 28),
+          decoration: BoxDecoration(
+            color: panelColor,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: borderColor),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                replay.title.resolve(language),
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
+              Text('À PROPOS DE CETTE ÉMISSION',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
+                      letterSpacing: 1.4, color: AppColors.matteGold)),
+              const SizedBox(height: 14),
+              if (description.isNotEmpty)
+                Text(description, style: theme.textTheme.bodyLarge?.copyWith(
+                    height: 1.6, color: colors.onSurface)),
+              if (description.isEmpty)
+                Text('Retrouvez cette vidéo de votre église dans SmartDTM.',
+                    style: TextStyle(color: colors.onSurfaceVariant)),
+              const SizedBox(height: 20),
+              Divider(color: borderColor),
+              if (category.isNotEmpty)
+                _detailLine(context, Icons.category_outlined, 'CATÉGORIE', category),
+              _detailLine(context, Icons.calendar_today_outlined, 'DATE', date),
+              if (replay.duration > Duration.zero)
+                _detailLine(context, Icons.schedule_outlined, 'DURÉE', clock(replay.duration)),
+              if (replay.presenter.trim().isNotEmpty)
+                _detailLine(context, Icons.person_outline, 'PRÉSENTATION', replay.presenter),
+            ],
+          ),
+        );
+        final actions = Container(
+          padding: EdgeInsets.all(narrow ? 20 : 28),
+          decoration: BoxDecoration(
+            color: panelColor,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('VOTRE VIDÉO', style: TextStyle(fontSize: 11,
+                  fontWeight: FontWeight.w800, letterSpacing: 1.4,
+                  color: AppColors.matteGold)),
               const SizedBox(height: 8),
-              Text(
-                '${replay.categoryName.resolve(language)} · ${DateFormat.yMMMMd(language).format(replay.broadcastDate)} · ${clock(replay.duration)}',
+              Text('Regardez, partagez ou retrouvez cette émission plus tard.',
+                  style: TextStyle(color: colors.onSurfaceVariant)),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => context.push('/watch/$id'),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(position > 0
+                      ? t.resumeAt(clock(Duration(seconds: position))) : t.play),
+                ),
               ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  FilledButton.icon(
-                    onPressed: () => context.push('/watch/$id'),
-                    icon: const Icon(Icons.play_arrow),
-                    label: Text(
-                      position > 0
-                          ? t.resumeAt(clock(Duration(seconds: position)))
-                          : t.play,
-                    ),
-                  ),
-                  if (replay.downloadAllowed)
-                    OutlinedButton.icon(
-                      onPressed: null,
-                      icon: const Icon(Icons.download_outlined),
-                      label: const Text('Téléchargement après connexion'),
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: null,
-                    icon: Icon(Icons.favorite_border),
-                    label: Text('Favori'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => SharePlus.instance.share(
-                      ShareParams(text: replay.videoUrl),
-                    ),
-                    icon: const Icon(Icons.share_outlined),
-                    label: const Text('Partager'),
-                  ),
-                ],
+              const SizedBox(height: 14),
+              ReplayVideoActions(replay: replay),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: () => context.push('/downloads'),
+                icon: const Icon(Icons.download_done_outlined),
+                label: const Text('Mes téléchargements'),
               ),
             ],
           ),
-        ),
-      ],
+        );
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(inset, 12, inset, 36),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1180),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: AspectRatio(
+                      aspectRatio: narrow ? 16 / 10 : 21 / 9,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          const ColoredBox(color: AppColors.deepNavy),
+                          if (imageUrl.isEmpty)
+                            const Center(child: Opacity(
+                              opacity: .28,
+                              child: ChbpLogo(size: 164),
+                            )),
+                          if (imageUrl.isNotEmpty)
+                            Image.network(imageUrl, fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) => const Center(
+                                  child: Opacity(opacity: .28,
+                                      child: ChbpLogo(size: 164)))),
+                          const DecoratedBox(decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, Color(0xAA071321)],
+                              stops: [.48, 1],
+                            ),
+                          )),
+                          Positioned(
+                            top: 18, left: 18,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(color: const Color(0xD9071321),
+                                  borderRadius: BorderRadius.circular(40)),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                child: Text('REDIFFUSION SMARTDTM',
+                                    style: TextStyle(color: AppColors.premiumGold,
+                                        fontSize: 11, fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.2)),
+                              ),
+                            ),
+                          ),
+                          Center(
+                            child: Material(
+                              color: AppColors.premiumGold,
+                              shape: const CircleBorder(),
+                              elevation: 8,
+                              child: IconButton(
+                                tooltip: 'Lire la vidéo',
+                                onPressed: () => context.push('/watch/$id'),
+                                icon: const Icon(Icons.play_arrow_rounded,
+                                    color: AppColors.deepNavy, size: 34),
+                                iconSize: 38,
+                                padding: const EdgeInsets.all(18),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  Text('VIDÉOTHÈQUE · ÉGLISE DTM',
+                      style: const TextStyle(color: AppColors.matteGold,
+                          fontSize: 11, fontWeight: FontWeight.w800,
+                          letterSpacing: 1.4)),
+                  const SizedBox(height: 8),
+                  Text(title, style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800, color: colors.onSurface)),
+                  const SizedBox(height: 10),
+                  Text([if (category.isNotEmpty) category, date,
+                    if (replay.duration > Duration.zero) clock(replay.duration)].join('  ·  '),
+                    style: TextStyle(color: colors.onSurfaceVariant)),
+                  const SizedBox(height: 24),
+                  if (narrow) ...[
+                    actions,
+                    const SizedBox(height: 14),
+                    info,
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 3, child: info),
+                        const SizedBox(width: 16),
+                        Expanded(flex: 2, child: actions),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -913,6 +1207,10 @@ class ReplayPlayerScreen extends ConsumerStatefulWidget {
 
 class _ReplayPlayerState extends ConsumerState<ReplayPlayerScreen> {
   bool started = false;
+  int companion = 0;
+  bool companionOpen = false;
+  List<BibleVerse> pendingVerses = const [];
+  int pendingVerseGeneration = 0;
   @override
   void didUpdateWidget(covariant ReplayPlayerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -928,57 +1226,132 @@ class _ReplayPlayerState extends ConsumerState<ReplayPlayerScreen> {
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(child: Text(l10n(context).videoUnavailable)),
-        data: (replay) => ListView(
-          children: [
-            HostedVideoPlayer(
-              key: ValueKey(replay.id),
-              url: replay.videoUrl,
-              onStarted: () => setState(() => started = true),
-              onProgress: (p) => ref
-                  .read(playbackProvider.notifier)
-                  .save(id, p, duration: replay.duration),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    replay.title.resolve(lang(context)),
-                    style: Theme.of(context).textTheme.headlineSmall,
+        data: (replay) => LayoutBuilder(
+          builder: (context, limits) {
+            final wide = limits.maxWidth >= 900;
+            final videoContent = ListView(
+              children: [
+                OfflinePreferredPlayer(
+                  key: ValueKey(replay.id),
+                  replay: replay,
+                  onStarted: () => setState(() => started = true),
+                  onProgress: (p) => ref
+                      .read(playbackProvider.notifier)
+                      .save(id, p, duration: replay.duration),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        replay.title.resolve(lang(context)),
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(replay.shortDescription.resolve(lang(context))),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [ReplayVideoActions(replay: replay)],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => setState(() {
+                              companion = 0;
+                              companionOpen = true;
+                            }),
+                            icon: const Icon(Icons.menu_book_outlined),
+                            label: const Text('Bible'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => setState(() {
+                              companion = 1;
+                              companionOpen = true;
+                            }),
+                            icon: const Icon(Icons.edit_note),
+                            label: const Text('Notes'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  if (started) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const BibleScreen(),
-                            ),
-                          ),
-                          icon: const Icon(Icons.menu_book_outlined),
-                          label: const Text('Bible'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  NotesScreen(videoId: 'smartdtm-hosted:$id'),
-                            ),
-                          ),
-                          icon: const Icon(Icons.edit_note),
-                          label: const Text('Notes'),
-                        ),
-                      ],
+                ),
+              ],
+            );
+            final panel = Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: () => setState(() => companion = 0),
+                        icon: const Icon(Icons.menu_book_outlined),
+                        label: const Text('Bible'),
+                      ),
+                    ),
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: () => setState(() => companion = 1),
+                        icon: const Icon(Icons.edit_note),
+                        label: const Text('Notes'),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Fermer le panneau',
+                      onPressed: () => setState(() => companionOpen = false),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: IndexedStack(
+                    index: companion,
+                    children: [
+                      BibleScreen(
+                        embedded: true,
+                        onOpenNotes: () => setState(() => companion = 1),
+                        onAddToNote: (verses) => setState(() {
+                          pendingVerses = verses;
+                          pendingVerseGeneration++;
+                          companion = 1;
+                        }),
+                      ),
+                      NotesScreen(
+                        key: ValueKey(pendingVerseGeneration),
+                        embedded: true,
+                        videoId: 'smartdtm-hosted:$id',
+                        verses: pendingVerses,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+            if (wide) {
+              return Row(
+                children: [
+                  Expanded(child: videoContent),
+                  if (companionOpen) ...[
+                    SizedBox(
+                      width: (limits.maxWidth * .42).clamp(360, 600).toDouble(),
+                      child: panel,
                     ),
                   ],
                 ],
-              ),
-            ),
-          ],
+              );
+            }
+            return Column(
+              children: [
+                Expanded(flex: companionOpen ? 5 : 1, child: videoContent),
+                if (companionOpen) Expanded(flex: 5, child: panel),
+              ],
+            );
+          },
         ),
       ),
     );

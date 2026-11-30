@@ -5,8 +5,12 @@ import '../data/hosted_media_url.dart';
 import '../data/replay_dto.dart';
 import '../data/replay_repositories.dart';
 import '../domain/media_models.dart';
-import 'hosted_video_player.dart';
+import 'offline_preferred_player.dart';
 import 'replay_providers.dart';
+import 'replay_video_actions.dart';
+import '../../bible/data/local_bible_store.dart';
+import '../../bible/presentation/bible_screen.dart';
+import '../../bible/presentation/notes_screen.dart';
 
 const _navy = Color(0xFF071321);
 const _surface = Color(0xFF10243E);
@@ -239,12 +243,10 @@ class _VodPlaylistScreenState extends ConsumerState<VodPlaylistScreen> {
   int selectedIndex = 0;
   int generation = 0;
   bool started = false;
-
-  @override
-  void initState() {
-    super.initState();
-    ref.invalidate(vodPlaylistVideosProvider(widget.playlist.id));
-  }
+  bool companionOpen = false;
+  int companion = 0;
+  List<BibleVerse> pendingVerses = const [];
+  int pendingVerseGeneration = 0;
 
   void select(int index) => setState(() {
     selectedIndex = index;
@@ -300,9 +302,9 @@ class _VodPlaylistScreenState extends ConsumerState<VodPlaylistScreen> {
                     data: SliderTheme.of(
                       context,
                     ).copyWith(activeTrackColor: _gold, thumbColor: _gold),
-                    child: HostedVideoPlayer(
+                    child: OfflinePreferredPlayer(
                       key: ValueKey('${selected.id}-$generation'),
-                      url: selected.videoUrl,
+                      replay: selected,
                       autoplay: started,
                       onStarted: () {
                         if (!started && mounted) setState(() => started = true);
@@ -323,6 +325,15 @@ class _VodPlaylistScreenState extends ConsumerState<VodPlaylistScreen> {
                   selected.shortDescription.resolve('fr'),
                   style: const TextStyle(color: _muted),
                 ),
+                const SizedBox(height: 8),
+                ReplayVideoActions(replay: selected),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, children: [
+                  OutlinedButton.icon(onPressed: () => setState(() { companionOpen = true; companion = 0; }),
+                    icon: const Icon(Icons.menu_book_outlined), label: const Text('Bible')),
+                  OutlinedButton.icon(onPressed: () => setState(() { companionOpen = true; companion = 1; }),
+                    icon: const Icon(Icons.edit_note), label: const Text('Notes')),
+                ]),
                 if (!started)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -353,7 +364,7 @@ class _VodPlaylistScreenState extends ConsumerState<VodPlaylistScreen> {
                   Card(
                     color: i == index ? _selected : _surface,
                     clipBehavior: Clip.antiAlias,
-                    child: ListTile(
+                    child: Column(children: [ListTile(
                       selected: i == index,
                       selectedTileColor: _selected,
                       hoverColor: _selected,
@@ -385,8 +396,34 @@ class _VodPlaylistScreenState extends ConsumerState<VodPlaylistScreen> {
                       trailing: const Icon(Icons.play_arrow, color: _gold),
                       onTap: () => select(i),
                     ),
+                    Padding(padding: const EdgeInsets.only(right: 8, bottom: 4),
+                      child: Align(alignment: Alignment.centerRight,
+                        child: ReplayVideoActions(replay: videos[i], compact: true,
+                          onPlay: () => select(i)))),
+                    ]),
                   ),
               ],
+            );
+            final companionPanel = DecoratedBox(
+              decoration: BoxDecoration(color: _surface, borderRadius: BorderRadius.circular(18)),
+              child: Column(children: [
+                Row(children: [
+                  Expanded(child: TextButton.icon(onPressed: () => setState(() => companion = 0),
+                    icon: const Icon(Icons.menu_book_outlined), label: const Text('Bible'))),
+                  Expanded(child: TextButton.icon(onPressed: () => setState(() => companion = 1),
+                    icon: const Icon(Icons.edit_note), label: const Text('Notes'))),
+                  IconButton(tooltip: 'Fermer le panneau', onPressed: () => setState(() => companionOpen = false),
+                    icon: const Icon(Icons.close)),
+                ]),
+                Expanded(child: IndexedStack(index: companion, children: [
+                  BibleScreen(embedded: true, onOpenNotes: () => setState(() => companion = 1),
+                    onAddToNote: (verses) => setState(() {
+                      pendingVerses = verses; pendingVerseGeneration++; companion = 1;
+                    })),
+                  NotesScreen(key: ValueKey('${selected.id}-$pendingVerseGeneration'), embedded: true,
+                    videoId: 'smartdtm-hosted:${selected.id}', verses: pendingVerses),
+                ])),
+              ]),
             );
             return LayoutBuilder(
               builder: (context, constraints) {
@@ -454,11 +491,20 @@ class _VodPlaylistScreenState extends ConsumerState<VodPlaylistScreen> {
                               children: [
                                 Expanded(flex: 7, child: player),
                                 const SizedBox(width: 20),
-                                Expanded(flex: 4, child: tracks),
+                                Expanded(flex: 4, child: companionOpen
+                                  ? SizedBox(height: 560, child: companionPanel) : tracks),
                               ],
                             )
                           else ...[
                             player,
+                            if (companionOpen) ...[
+                              const SizedBox(height: 16),
+                              SizedBox(height: 420, child: companionPanel),
+                            ],
+                            const SizedBox(height: 24),
+                            tracks,
+                          ],
+                          if (wide && companionOpen) ...[
                             const SizedBox(height: 24),
                             tracks,
                           ],

@@ -743,9 +743,11 @@ class _ChannelLogo extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
     child: channel.logoUrl == null
-        ? const DecoratedBox(
-            decoration: BoxDecoration(color: Color(0xFFE9EEF8)),
-            child: Icon(Icons.live_tv),
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            ),
+            child: const Icon(Icons.live_tv),
           )
         : Image.network(
             channel.logoUrl!,

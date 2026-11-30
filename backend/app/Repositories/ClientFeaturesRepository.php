@@ -41,7 +41,7 @@ final class ClientFeaturesRepository {
     }
 
     public function createPrayer(int $tenant, array $data): void {
-        $this->run('INSERT INTO prayer_requests(tenant_id,name,phone,email,category,message,anonymous,details,confidential_requested,recontact_requested) VALUES(?,?,?,?,?,?,?,?,?,?)', [$tenant,$data['name'],$data['phone'],$data['email'],null,$data['message'],0,$data['details'],$data['confidential_requested'],$data['recontact_requested']]);
+        $this->run('INSERT INTO prayer_requests(tenant_id,member_id,name,phone,email,category,message,anonymous,details,confidential_requested,recontact_requested) VALUES(?,?,?,?,?,?,?,?,?,?,?)', [$tenant,$data['member_id'],$data['name'],$data['phone'],$data['email'],null,$data['message'],0,$data['details'],$data['confidential_requested'],$data['recontact_requested']]);
     }
 
     public function adminList(string $type, int $tenant, array $filter = []): array {

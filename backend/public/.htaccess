@@ -1,5 +1,8 @@
 Options -Indexes
 RewriteEngine On
+<IfModule mod_setenvif.c>
+SetEnvIfNoCase Authorization "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>
 RewriteCond %{HTTPS} !=on
 RewriteCond %{ENV:FORCE_HTTPS} =true
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]

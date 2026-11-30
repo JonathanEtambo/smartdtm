@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../../core/widgets/chbp_logo.dart';
 import '../../client_features/presentation/client_features_screens.dart';
 import '../../home/presentation/screens.dart' show ReplaysScreen;
 import '../../replays/presentation/hosted_home_preview.dart';
@@ -10,6 +9,7 @@ import '../../replays/presentation/replay_providers.dart';
 import '../../replays/presentation/vod_playlists.dart';
 import '../data/youtube_repository.dart';
 import 'youtube_player_screen.dart';
+import 'smartdtm_welcome_panel.dart';
 
 enum YoutubeSection { home, live, replays, channels }
 
@@ -33,46 +33,92 @@ class _NextProgram extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(_nextProgramProvider);
-    final titleStyle = Theme.of(context).textTheme.titleLarge;
     return Padding(
-      padding: const EdgeInsets.only(top: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Prochain programme', style: titleStyle),
-          const SizedBox(height: 8),
-          state.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (_, _) =>
-                const Text('Programme indisponible pour le moment.'),
-            data: (program) {
-              if (program == null) {
-                return const Text('Aucun programme à venir.');
-              }
-              final start = DateTime.tryParse('${program['start_at'] ?? ''}');
-              return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.event_available_outlined),
-                  title: Text(
-                    '${program['title'] ?? 'Programme'}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    [
-                      if (start != null)
-                        DateFormat(
-                          'dd/MM/yyyy · HH:mm',
-                        ).format(start.toLocal()),
-                      if ('${program['venue'] ?? ''}'.trim().isNotEmpty)
-                        '${program['venue']}',
-                    ].join(' · '),
-                  ),
-                ),
-              );
-            },
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF10243E), Color(0xFF193A5B)],
           ),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.event_available_outlined,
+              color: Color(0xFFD6B56C),
+              size: 29,
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'À VENIR',
+              style: TextStyle(
+                color: Color(0xFFD6B56C),
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.4,
+              ),
+            ),
+            const SizedBox(height: 5),
+            const Text(
+              'Prochain programme',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            state.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (_, _) => const Text(
+                'Programme indisponible pour le moment.',
+                style: TextStyle(color: Color(0xFFD6E0EB)),
+              ),
+              data: (program) {
+                if (program == null) {
+                  return const Text(
+                    'Aucun programme à venir.',
+                    style: TextStyle(color: Color(0xFFD6E0EB)),
+                  );
+                }
+                final start = DateTime.tryParse('${program['start_at'] ?? ''}');
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${program['title'] ?? 'Programme'}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      [
+                        if (start != null)
+                          DateFormat(
+                            'dd/MM/yyyy · HH:mm',
+                          ).format(start.toLocal()),
+                        if ('${program['venue'] ?? ''}'.trim().isNotEmpty)
+                          '${program['venue']}',
+                      ].join(' · '),
+                      style: const TextStyle(
+                        color: Color(0xFFD6E0EB),
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -111,10 +157,13 @@ class YoutubeCatalogScreen extends ConsumerStatefulWidget {
     this.active = true,
     this.channelId,
     this.channelDescription,
+    this.onOpenVideos,
+    this.onOpenLive,
   });
   final YoutubeSection section;
   final bool active;
   final String? channelId, channelDescription;
+  final VoidCallback? onOpenVideos, onOpenLive;
   @override
   ConsumerState<YoutubeCatalogScreen> createState() => _YoutubeCatalogState();
 }
@@ -341,43 +390,247 @@ class _YoutubeCatalogState extends ConsumerState<YoutubeCatalogScreen>
     );
   }
 
-  Widget _homeHeader(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          colors: [
-            colors.surface,
-            colors.secondaryContainer.withValues(alpha: .72),
-          ],
+  Widget _homeHeader(BuildContext context) => SmartDtmWelcomePanel(
+    onVideos:
+        widget.onOpenVideos ??
+        () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const ReplaysScreen())),
+    onLive:
+        widget.onOpenLive ??
+        () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                const YoutubeCatalogScreen(section: YoutubeSection.live),
+          ),
         ),
-        border: Border.all(color: colors.secondary.withValues(alpha: .35)),
+  );
+
+  Widget _liveHeader(BuildContext context) {
+    final count = _items.where(_confirmedLive).length;
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF071321), Color(0xFF173B61)],
+        ),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 600;
-          return Column(
+          final compact = constraints.maxWidth < 570;
+          final copy = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ChbpLogo(size: compact ? 60 : 74, showPlatformName: true),
-              const SizedBox(height: 8),
-              Text(
-                'Bienvenue sur SmartDTM',
-                style: Theme.of(context).textTheme.headlineSmall,
+              const Text(
+                'EN DIRECT',
+                style: TextStyle(
+                  color: Color(0xFFD6B56C),
+                  letterSpacing: 1.5,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
-                'Cultes, programmes et vidéos de votre église',
-                style: TextStyle(color: colors.onSurfaceVariant),
+                'Vivez les directs de votre église',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: compact ? 25 : 32,
+                  fontWeight: FontWeight.w800,
+                  height: 1.16,
+                ),
               ),
+              const SizedBox(height: 10),
+              Text(
+                count > 0
+                    ? '$count direct${count > 1 ? 's' : ''} en cours'
+                    : 'Retrouvez ici les directs en cours et programmés.',
+                style: const TextStyle(color: Color(0xFFD0DDEA), height: 1.4),
+              ),
+            ],
+          );
+          return Flex(
+            direction: compact ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: compact
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              if (!compact)
+                const Icon(
+                  Icons.live_tv_rounded,
+                  color: Color(0xFFD6B56C),
+                  size: 54,
+                ),
+              if (!compact) const SizedBox(width: 22),
+              if (compact)
+                const Icon(
+                  Icons.live_tv_rounded,
+                  color: Color(0xFFD6B56C),
+                  size: 42,
+                ),
+              if (compact) const SizedBox(height: 14),
+              if (compact) copy else Expanded(child: copy),
             ],
           );
         },
       ),
     );
   }
+
+  Widget _liveCard(Map<String, dynamic> item) => LayoutBuilder(
+    builder: (context, constraints) {
+      final horizontal = constraints.maxWidth >= 680;
+      final live = _confirmedLive(item);
+      final thumbnail = item['thumbnail_url'];
+      final image = AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(
+              color: const Color(0xFF071321),
+              child: thumbnail is String
+                  ? Image.network(
+                      thumbnail,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.live_tv,
+                        color: Colors.white54,
+                        size: 56,
+                      ),
+                    )
+                  : const Icon(Icons.live_tv, color: Colors.white54, size: 56),
+            ),
+            const Center(
+              child: Icon(
+                Icons.play_circle_fill_rounded,
+                color: Color(0xFFD6B56C),
+                size: 54,
+              ),
+            ),
+          ],
+        ),
+      );
+      final details = Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: live ? const Color(0xFFE53935) : const Color(0xFFD6B56C),
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: Text(
+                live ? 'EN DIRECT' : 'PROGRAMMÉ',
+                style: TextStyle(
+                  color: live ? Colors.white : const Color(0xFF071321),
+                  fontSize: 11,
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${item['title'] ?? ''}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _videoDetails(item),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFFD0DDEA), height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              live ? 'Regarder maintenant  →' : 'Voir les détails  →',
+              style: const TextStyle(
+                color: Color(0xFFD6B56C),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      );
+      return Card(
+        margin: const EdgeInsets.only(bottom: 14),
+        elevation: 0,
+        color: const Color(0xFF10243E),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        child: InkWell(
+          onTap: () => _open(item),
+          child: horizontal
+              ? Row(
+                  children: [
+                    SizedBox(width: constraints.maxWidth * .42, child: image),
+                    Expanded(child: details),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [image, details],
+                ),
+        ),
+      );
+    },
+  );
+
+  Widget _homeHighlights() => LayoutBuilder(
+    builder: (context, constraints) {
+      final announcements = ClientHomeBanner(
+        tenant: _homeTenant,
+        refresh: _generation,
+        active: widget.active,
+      );
+      final church = ClientChurchSummary(
+        tenant: _homeTenant,
+        refresh: _generation,
+      );
+      if (constraints.maxWidth < 960) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            church,
+            const SizedBox(height: 24),
+            announcements,
+            const _NextProgram(),
+          ],
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 26),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 7, child: announcements),
+            const SizedBox(width: 22),
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [church, const _NextProgram()],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -403,20 +656,26 @@ class _YoutubeCatalogState extends ConsumerState<YoutubeCatalogScreen>
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
+            constraints: const BoxConstraints(maxWidth: 1320),
             child: RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.symmetric(
+                  horizontal: MediaQuery.sizeOf(context).width >= 900 ? 30 : 16,
+                  vertical: MediaQuery.sizeOf(context).width >= 900 ? 26 : 16,
+                ),
                 children: [
                   if (widget.section == YoutubeSection.home)
                     _homeHeader(context)
+                  else if (widget.section == YoutubeSection.live)
+                    _liveHeader(context)
                   else
                     Text(
                       title,
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
-                  if (widget.section != YoutubeSection.home) ...[
+                  if (widget.section != YoutubeSection.home &&
+                      widget.section != YoutubeSection.live) ...[
                     const SizedBox(height: 8),
                     Text(
                       'Cultes et enseignements',
@@ -436,16 +695,7 @@ class _YoutubeCatalogState extends ConsumerState<YoutubeCatalogScreen>
                       ),
                     ),
                   if (widget.section == YoutubeSection.home) ...[
-                    ClientChurchSummary(
-                      tenant: _homeTenant,
-                      refresh: _generation,
-                    ),
-                    ClientHomeBanner(
-                      tenant: _homeTenant,
-                      refresh: _generation,
-                      active: widget.active,
-                    ),
-                    const _NextProgram(),
+                    _homeHighlights(),
                   ],
                   if (widget.section == YoutubeSection.replays) ...[
                     const SizedBox(height: 12),
@@ -602,6 +852,9 @@ class _YoutubeCatalogState extends ConsumerState<YoutubeCatalogScreen>
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       );
+                    }
+                    if (widget.section == YoutubeSection.live) {
+                      return _liveCard(item);
                     }
                     if (identical(item, featuredLive)) {
                       final thumbnail = item['thumbnail_url'];

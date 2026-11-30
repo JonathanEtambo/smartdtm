@@ -30,6 +30,7 @@ $menu = [
     <title><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="icon" type="image/png" href="<?= htmlspecialchars(CHBP_BRAND_LOGO, ENT_QUOTES, 'UTF-8') ?>">
     <link rel="stylesheet" href="/assets/admin.css?v=<?= rawurlencode(CHBP_ASSET_VERSION) ?>">
+    <?php if(isset($extraStylesheet)): ?><link rel="stylesheet" href="<?= htmlspecialchars($extraStylesheet, ENT_QUOTES, 'UTF-8') ?>?v=<?= rawurlencode(CHBP_ASSET_VERSION) ?>"><?php endif; ?>
 </head>
 <body>
 <header class="top">

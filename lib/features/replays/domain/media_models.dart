@@ -78,6 +78,8 @@ class Replay {
     this.expectedBytes,
     this.expectedSha256,
     this.mediaVersion,
+    this.shareUrl,
+    this.tenantId = 0,
   });
   final String id,
       slug,
@@ -87,6 +89,8 @@ class Replay {
       thumbnailUrl,
       bannerUrl,
       originalLanguage;
+  final String? shareUrl;
+  final int tenantId;
   final LocalizedText title, shortDescription, fullDescription, categoryName;
   final VideoType videoType;
   final DateTime broadcastDate;

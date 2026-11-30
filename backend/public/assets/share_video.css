@@ -1,0 +1,28 @@
+.secure-layout{max-width:1100px;margin:auto;padding:3rem 1.5rem}.secure-frame{background:#06101e;border-radius:22px;overflow:hidden;box-shadow:0 28px 70px #0005}.secure-frame video{width:100%;aspect-ratio:16/9;background:#000;display:block}.secure-card{background:#10243e;color:#fff;border:1px solid #284467;border-radius:20px;padding:2rem;max-width:450px;margin:2rem auto}.secure-card input{display:block;width:100%;box-sizing:border-box;margin:.7rem 0;padding:.85rem 1rem;border:1px solid #58708b;border-radius:12px}.secure-card button{border:0;border-radius:12px;background:#d4aa68;color:#08182c;padding:.8rem 1.2rem;font-weight:700;cursor:pointer}.secure-card p{color:#d8e5f4}.secure-hidden{display:none!important}
+.share-cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+
+/* The shared video page uses the existing protected stream in a focused viewer. */
+.secure-video-page .vod-page-header{position:relative;inset:auto;width:auto;min-height:76px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:1rem;padding:1rem clamp(1rem,4vw,4rem);background:#091a30e8;border-right:0;border-bottom:1px solid #ffffff1c;backdrop-filter:blur(16px)}
+.secure-video-page .vod-page-header nav{display:flex;align-items:center;gap:.5rem}
+.secure-video-page .vod-page-header nav a{padding:.5rem .9rem;border-radius:100px;text-decoration:none}
+.secure-video-page .vod-page-header nav a:hover{background:#ffffff14}
+.secure-video-page .secure-layout{max-width:1000px;margin:0 auto;padding:clamp(1.5rem,4vw,3.5rem) clamp(1rem,4vw,2rem) 4rem}
+.secure-video-page .secure-intro{margin-bottom:1.7rem}
+.secure-video-page .secure-intro .eyebrow{color:#d6b56c;font-size:.72rem;font-weight:800;letter-spacing:.18em}
+.secure-video-page .secure-intro h1{font-size:clamp(2rem,4vw,3.8rem);line-height:1.12;letter-spacing:-.04em;margin:.5rem 0 1rem}
+.secure-video-page .secure-intro>p:last-child:not(.eyebrow){max-width:48rem;color:#b9cbe0;line-height:1.7}
+.secure-video-page .secure-frame{position:relative;background:#000;border:1px solid #ffffff24;border-radius:22px;box-shadow:0 30px 70px #0007}
+.secure-video-page .secure-frame video{display:block;width:100%;aspect-ratio:16/9;max-height:520px;background:#050c16;object-fit:contain}
+.secure-video-page .secure-status{min-height:1.5rem;color:#e6c47e;font-size:.9rem;margin:.9rem 0 1.2rem}
+.secure-video-page .secure-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem;margin:0}
+.secure-video-page .secure-actions a,.secure-video-page .secure-actions button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:46px;padding:.7rem 1.1rem;border:1px solid #ffffff42;border-radius:100px;background:#ffffff0c;color:#fff;font:700 .84rem Montserrat,Arial,sans-serif;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s}
+.secure-video-page .secure-actions a:hover,.secure-video-page .secure-actions button:hover{background:#ffffff1c;transform:translateY(-2px)}
+.secure-video-page .secure-play-overlay{position:absolute;left:50%;top:50%;z-index:2;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:.7rem;padding:.9rem 1.25rem;border:0;border-radius:100px;background:#d6b56c;color:#071321;box-shadow:0 18px 45px #0008;font:800 .9rem Montserrat,Arial,sans-serif;white-space:nowrap;cursor:pointer}
+.secure-video-page .secure-play-overlay:hover{background:#ebcc87}
+.secure-video-page .secure-play-overlay:disabled{opacity:.7;cursor:wait}
+.secure-video-page [hidden]{display:none!important}
+.secure-video-page .secure-actions .secure-back-link{background:transparent}
+.secure-video-page a:focus-visible,.secure-video-page button:focus-visible,.secure-video-page video:focus-visible{outline:3px solid #d6b56c;outline-offset:3px}
+.secure-skip{position:fixed;top:-5rem;left:1rem;z-index:20;padding:.6rem 1rem;background:#fff;color:#071321!important;border-radius:.5rem}.secure-skip:focus{top:1rem}
+@media(max-width:650px){.secure-video-page .vod-page-header{flex-direction:row;align-items:center}.secure-video-page .vod-page-header nav{display:flex}.secure-video-page .vod-page-header nav a{font-size:.8rem;padding:.4rem .5rem}.secure-video-page .secure-intro h1{font-size:clamp(1.8rem,8vw,2.5rem)}.secure-video-page .secure-frame{border-radius:14px}.secure-video-page .secure-actions a,.secure-video-page .secure-actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){.secure-video-page .secure-actions a,.secure-video-page .secure-actions button{transition:none}}

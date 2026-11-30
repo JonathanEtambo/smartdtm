@@ -13,6 +13,7 @@ class ClientFeaturesRepository {
     String path,
     int tenant, {
     Map<String, dynamic>? body,
+    String? bearer,
   }) async {
     if (baseUrl.isEmpty) {
       throw StateError(
@@ -29,6 +30,7 @@ class ClientFeaturesRepository {
                     headers: {
                       'Accept': 'application/json',
                       'Content-Type': 'application/json; charset=utf-8',
+                      if (bearer != null) 'Authorization': 'Bearer $bearer',
                     },
                     body: jsonEncode(body),
                   ))
@@ -77,8 +79,8 @@ class ClientFeaturesRepository {
       Map<String, dynamic>.from(
         await _request('/donation-methods', tenant) as Map,
       );
-  Future<void> sendPrayer(int tenant, Map<String, dynamic> data) async {
-    await _request('/prayer-requests', tenant, body: data);
+  Future<void> sendPrayer(int tenant, Map<String, dynamic> data, {required String bearer}) async {
+    await _request('/prayer-requests', tenant, body: data, bearer: bearer);
   }
 
   void close() => _client.close();

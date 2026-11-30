@@ -60,6 +60,9 @@ dependencies:
   sqlite3_flutter_libs: ^0.5.42
   pdf: ^3.11.3
   share_plus: ^11.1.0
+  flutter_secure_storage: ^10.3.4
+  cryptography: ^2.9.0
+  app_links: ^6.4.1
   package_info_plus: 8.3.1
   flutter_native_splash: ^2.4.7
 

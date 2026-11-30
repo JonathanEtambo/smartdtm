@@ -11,11 +11,13 @@ class HostedVideoPlayer extends StatefulWidget {
     this.autoplay = false,
     this.onProgress,
     this.onStarted,
+    this.authorizationToken,
   });
   final String url;
   final bool autoplay;
   final ValueChanged<Duration>? onProgress;
   final VoidCallback? onStarted;
+  final String? authorizationToken;
 
   @override
   State<HostedVideoPlayer> createState() => _HostedVideoPlayerState();
@@ -24,6 +26,7 @@ class HostedVideoPlayer extends StatefulWidget {
 class _HostedVideoPlayerState extends State<HostedVideoPlayer> {
   late final Player _player;
   late final VideoController _controller;
+  final _videoKey = GlobalKey<VideoState>();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
@@ -75,7 +78,8 @@ class _HostedVideoPlayerState extends State<HostedVideoPlayer> {
   Future<void> _open() async {
     try {
       await _player.setPlaylistMode(PlaylistMode.none);
-      await _player.open(Media(widget.url), play: widget.autoplay);
+      await _player.open(Media(widget.url, httpHeaders: widget.authorizationToken == null
+          ? null : {'Authorization': 'Bearer ${widget.authorizationToken}'}), play: widget.autoplay);
     } catch (error) {
       if (mounted) setState(() => _error = '$error');
     }
@@ -104,7 +108,7 @@ class _HostedVideoPlayerState extends State<HostedVideoPlayer> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Video(controller: _controller),
+            Video(key: _videoKey, controller: _controller),
             if (_ended)
               ColoredBox(
                 color: Colors.black54,
@@ -122,8 +126,18 @@ class _HostedVideoPlayerState extends State<HostedVideoPlayer> {
       if (_error != null)
         Padding(
           padding: const EdgeInsets.all(12),
-          child: Text('Lecture impossible : $_error'),
+          child: Text('Lecture impossible : $_error',
+            style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ),
+      Slider(
+        value: _duration.inMilliseconds <= 0
+            ? 0
+            : (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0),
+        onChanged: _duration.inMilliseconds <= 0
+            ? null
+            : (value) => _player.seek(Duration(
+                milliseconds: (_duration.inMilliseconds * value).round())),
+      ),
       Row(
         children: [
           IconButton(
@@ -131,24 +145,15 @@ class _HostedVideoPlayerState extends State<HostedVideoPlayer> {
             onPressed: _ended ? _replay : _player.playOrPause,
             icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
           ),
-          Expanded(
-            child: Slider(
-              value: _duration.inMilliseconds <= 0
-                  ? 0
-                  : (_position.inMilliseconds / _duration.inMilliseconds).clamp(
-                      0.0,
-                      1.0,
-                    ),
-              onChanged: _duration.inMilliseconds <= 0
-                  ? null
-                  : (value) => _player.seek(
-                      Duration(
-                        milliseconds: (_duration.inMilliseconds * value)
-                            .round(),
-                      ),
-                    ),
-            ),
-          ),
+          IconButton(tooltip: 'Reculer de 10 secondes',
+            onPressed: () => _player.seek(Duration(milliseconds:
+              (_position.inMilliseconds - 10000).clamp(0, _duration.inMilliseconds).toInt())),
+            icon: const Icon(Icons.replay_10)),
+          IconButton(tooltip: 'Avancer de 10 secondes',
+            onPressed: () => _player.seek(Duration(milliseconds:
+              (_position.inMilliseconds + 10000).clamp(0, _duration.inMilliseconds).toInt())),
+            icon: const Icon(Icons.forward_10)),
+          const Spacer(),
           SizedBox(
             width: 85,
             child: Slider(
@@ -160,6 +165,9 @@ class _HostedVideoPlayerState extends State<HostedVideoPlayer> {
               },
             ),
           ),
+          IconButton(tooltip: 'Plein écran',
+            onPressed: () => _videoKey.currentState?.toggleFullscreen(),
+            icon: const Icon(Icons.fullscreen)),
         ],
       ),
     ],

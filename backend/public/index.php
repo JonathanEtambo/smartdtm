@@ -16,6 +16,7 @@ use Chbp\Services\StreamCheckService;
 use Chbp\Services\UploadService;
 use Chbp\Services\LiveCaptionService;
 use Chbp\Services\LiveViewerService;
+use Chbp\Services\ShareLinkService;
 use Chbp\Support\Response;
 use Chbp\Support\ApiLanguage;
 use Chbp\Support\RateLimiter;
@@ -62,9 +63,18 @@ $fixedTenant=(int)($config['church_tenant_id']??0);
 $tenant=$fixedTenant>0?$fixedTenant:max(1,(int)($_SESSION['user']['tenant_id']??1));
 if($fixedTenant>0&&str_starts_with($path,'/admin')&&isset($_SESSION['user']['tenant_id'])&&(int)$_SESSION['user']['tenant_id']!==$fixedTenant)Response::view('errors/403',[],403);
 if($fixedTenant<1&&((str_starts_with($path,'/api/v1')&&$path!=='/api/v1/health')||str_starts_with($path,'/api/youtube')))Response::error('CHURCH_NOT_CONFIGURED','Le contexte SmartDTM doit être configuré.',503);
-if(preg_match('#^/api/v1/member/(register|login|logout|me)$#D',$path,$m))(new MemberMediaController($db,$config))->account($m[1],$method,$tenant);
+if(preg_match('#^/api/v1/member/(register|login|logout|me|profile|password)$#D',$path,$m))(new MemberMediaController($db,$config))->account($m[1],$method,$tenant);
+if(preg_match('#^/api/v1/media/replays/(\d+)/guest-access$#D',$path,$m))(new MemberMediaController($db,$config))->guestAccess($tenant,(int)$m[1],$method);
 if(preg_match('#^/api/v1/media/replays/(\d+)/(stream|download)$#D',$path,$m)&&in_array($method,['GET','HEAD'],true))(new MemberMediaController($db,$config))->media($tenant,(int)$m[1],$m[2]==='download');
 if(preg_match('#^/admin/media/replays/(\d+)$#D',$path,$m)&&in_array($method,['GET','HEAD'],true))(new MemberMediaController($db,$config))->media($tenant,(int)$m[1],false,true);
+if($method==='GET'&&preg_match('#^/api/v1/share/([A-Za-z0-9_-]{48})$#D',$path,$m)){
+    if(!is_string($config['vod']['share_key'])||!preg_match('/^[a-f0-9]{64}$/iD',$config['vod']['share_key']))Response::error('RESOURCE_NOT_FOUND','Vidéo introuvable.',404);
+    header('Cache-Control: public, max-age=60');
+    try{$sharedId=(new ShareLinkService((string)$config['vod']['share_key']))->decode($tenant,$m[1]);}catch(InvalidArgumentException){$sharedId=null;}
+    $shared=$sharedId!==null?(new ContentRepository($db,$config['languages'],$config['default_language']))->replay($tenant,$sharedId):null;
+    if(!$shared)Response::error('RESOURCE_NOT_FOUND','Vidéo introuvable.',404);
+    Response::json(['id'=>(int)$shared['id'],'title'=>$shared['title'],'thumbnail_url'=>$shared['thumbnail_url']??null]);
+}
 if (preg_match('#^/api/v1/(announcements|playlists(?:/\d+/videos)?|church-contact|donation-methods|prayer-requests)$#D', $path)) (new ClientFeaturesController($db,$config))->public($path,$method,$tenant);
 if (str_starts_with($path,'/admin/client/')) (new ClientFeaturesController($db,$config))->admin($path,$method);
 if($method==='GET'&&$path==='/api/v1/vod-playlists')Response::json((new VodPlaylistRepository($db))->publicList($tenant));
@@ -159,6 +169,16 @@ if($method==='GET'&&preg_match('#^/programs/(\d+)$#',$path,$m)){
 if($method==='GET'&&preg_match('#^/videos/(\d+)$#',$path,$m)){
     $video=(new ContentRepository($db,$config['languages'],$config['default_language']))->replay($tenant,(int)$m[1]);
     if(!$video)Response::view('errors/404',[],404);
+    if($config['vod']['secure_media']){$shareCode=basename((string)($video['share_url']??''));Response::view('public/share_video',compact('video','shareCode'));}
+    Response::view('public/video',compact('video'));
+}
+if($method==='GET'&&preg_match('#^/v/([A-Za-z0-9_-]{48})$#D',$path,$m)){
+    if(!is_string($config['vod']['share_key'])||!preg_match('/^[a-f0-9]{64}$/iD',$config['vod']['share_key']))Response::view('errors/404',[],404);
+    try{$id=(new ShareLinkService((string)$config['vod']['share_key']))->decode($tenant,$m[1]);}catch(InvalidArgumentException){$id=null;}
+    $video=$id!==null?(new ContentRepository($db,$config['languages'],$config['default_language']))->replay($tenant,$id):null;
+    if(!$video)Response::view('errors/404',[],404);
+    $shareCode=$m[1];
+    if($config['vod']['secure_media']){ $sharePage=true; Response::view('public/share_video',compact('video','shareCode','sharePage')); }
     Response::view('public/video',compact('video'));
 }
 if($method==='GET'&&preg_match('#^/playlists/(\d+)$#D',$path,$m)){
@@ -166,9 +186,10 @@ if($method==='GET'&&preg_match('#^/playlists/(\d+)$#D',$path,$m)){
     $playlist=$playlistRepo->publicFind($tenant,(int)$m[1]);
     if(!$playlist)Response::view('errors/404',[],404);
     $videos=$playlistRepo->publicVideos($tenant,(int)$m[1]);
+    if($config['vod']['secure_media'])Response::view('public/secure_playlist',compact('playlist','videos'));
     Response::view('public/playlist',compact('playlist','videos'));
 }
-if($method==='GET'&&preg_match('#^/channels/([a-z0-9-]+)$#',$path,$m)){$service=new ChannelStreamingService($db,$config['streaming']);$channel=$service->publicFind($tenant,$m[1]);if(!$channel)Response::view('errors/404',[],404);$programs=$service->channelPrograms($tenant,$m[1],true);$replays=$service->channelReplays($tenant,$m[1]);Response::view('public/channels/show',compact('channel','programs','replays'));}
+if($method==='GET'&&preg_match('#^/channels/([a-z0-9-]+)$#',$path,$m)){$service=new ChannelStreamingService($db,$config['streaming']);$channel=$service->publicFind($tenant,$m[1]);if(!$channel)Response::view('errors/404',[],404);$programs=$service->channelPrograms($tenant,$m[1],true);$replays=$config['vod']['secure_media']?[]:$service->channelReplays($tenant,$m[1]);Response::view('public/channels/show',compact('channel','programs','replays'));}
 if(!str_starts_with($path,'/admin'))Response::view('errors/404',[],404);
 if($path==='/admin/login'&&$method==='GET')Response::view('auth/login',['csrf'=>Csrf::token()]);
 if($path==='/admin/login'&&$method==='POST'){Csrf::enforce();$auth=new AuthService($db);if($auth->attempt($_POST['email']??'',$_POST['password']??'',$_SERVER['REMOTE_ADDR']??'')){header('Location: /admin');exit;}Response::view('auth/login',['csrf'=>Csrf::token(),'error'=>'Identifiants invalides ou compte temporairement verrouillé.'],422);}
@@ -190,7 +211,10 @@ if($path==='/admin/programs'&&$method==='POST')$programAdmin->save();
 if(preg_match('#^/admin/programs/(\d+)/edit$#',$path,$m)&&$method==='GET')$programAdmin->form((int)$m[1]);
 if(preg_match('#^/admin/programs/(\d+)$#',$path,$m)&&$method==='POST')$programAdmin->save((int)$m[1]);
 if($path==='/admin/replays'&&$method==='POST')$replayAdmin->store();
+if(preg_match('#^/admin/replays/(\d+)/edit$#',$path,$m)&&$method==='GET')$replayAdmin->edit((int)$m[1]);
+if(preg_match('#^/admin/replays/(\d+)$#',$path,$m)&&$method==='POST')$replayAdmin->update((int)$m[1]);
 if(preg_match('#^/admin/replays/(\d+)/preview$#',$path,$m)&&$method==='GET')$replayAdmin->preview((int)$m[1]);
+if(preg_match('#^/admin/replays/(\d+)/download-permission$#',$path,$m)&&$method==='POST')$replayAdmin->setDownloadPermission((int)$m[1]);
 if(preg_match('#^/admin/replays/(\d+)/retry$#',$path,$m)&&$method==='POST')$replayAdmin->retry((int)$m[1]);
 if(preg_match('#^/admin/replays/(\d+)/finalize-direct$#',$path,$m)&&$method==='POST')$replayAdmin->finalizeDirect((int)$m[1]);
 if(preg_match('#^/admin/channels/(\d+)/preview$#',$path,$m)&&$method==='GET'){Permission::enforce('channels.manage');$channel=$adminRepo->find('channels',Permission::tenantId(),(int)$m[1]);if(!$channel)Response::view('errors/404',[],404);$diagnostic=(new StreamCheckService($config['streaming']['allowed_hosts']??[]))->check((string)$channel['stream_url']);$adminRepo->recordStreamCheck(Permission::tenantId(),(int)$m[1],$diagnostic);$channel=$adminRepo->find('channels',Permission::tenantId(),(int)$m[1]);Response::view('admin/channels/preview',compact('channel','diagnostic'));}

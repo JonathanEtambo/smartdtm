@@ -6,6 +6,7 @@ use Chbp\Repositories\ClientFeaturesRepository;
 use Chbp\Security\Csrf;
 use Chbp\Services\UploadService;
 use Chbp\Services\AuditService;
+use Chbp\Services\MemberAuthService;
 use Chbp\Support\RateLimiter;
 use Chbp\Support\Response;
 use PDO;
@@ -28,6 +29,11 @@ final class ClientFeaturesController {
         if ($path === '/api/v1/prayer-requests' && $method === 'POST') {
             header('Cache-Control: no-store');
             if (!str_starts_with((string)($_SERVER['HTTPS']??''), 'on') && ($this->config['environment']??'production') === 'production') Response::error('HTTPS_REQUIRED','Connexion sécurisée requise.',403);
+            $authorization=(string)($_SERVER['HTTP_AUTHORIZATION']??$_SERVER['REDIRECT_HTTP_AUTHORIZATION']??'');
+            if($authorization===''&&function_exists('getallheaders'))foreach(getallheaders() as $name=>$value)if(strtolower($name)==='authorization'){$authorization=(string)$value;break;}
+            $token=preg_match('/^Bearer ([a-f0-9]{64})$/D',$authorization,$match)?$match[1]:'';
+            $member=(new MemberAuthService($this->db))->authenticate($tenant,$token);
+            if(!$member)Response::error('UNAUTHORIZED','Connexion My DTM requise.',401);
             $ip = (string)($_SERVER['REMOTE_ADDR']??'unknown');
             if (!RateLimiter::allow('prayer:'.$tenant.':'.$ip,3,3600,dirname(__DIR__,2).'/storage/cache/rate-limit')) Response::error('RATE_LIMITED','Veuillez réessayer plus tard.',429);
             if ((int)($_SERVER['CONTENT_LENGTH']??0) > 8192) Response::error('VALIDATION_ERROR','Demande invalide.',422);
@@ -45,7 +51,7 @@ final class ClientFeaturesController {
             $email = trim((string)($body['email']??''));
             $details = trim((string)($body['details']??''));
             if (mb_strlen($message)<10 || mb_strlen($message)>3000 || mb_strlen($firstName)<1 || mb_strlen($firstName)>60 || mb_strlen($lastName)<1 || mb_strlen($lastName)>60 || !preg_match('/^\+?[0-9 ()-]{6,40}$/D',$phone) || mb_strlen($email)>255 || ($email!=='' && !filter_var($email,FILTER_VALIDATE_EMAIL)) || mb_strlen($details)>2000) Response::error('VALIDATION_ERROR','Demande invalide.',422);
-            $this->repo->createPrayer($tenant,['name'=>$firstName.' '.$lastName,'phone'=>$phone,'email'=>$email?:null,'message'=>$message,'details'=>$details?:null,'confidential_requested'=>($body['confidential_requested']??false)?1:0,'recontact_requested'=>($body['recontact_requested']??false)?1:0]);
+            $this->repo->createPrayer($tenant,['member_id'=>(int)$member['id'],'name'=>$firstName.' '.$lastName,'phone'=>$phone,'email'=>$email?:null,'message'=>$message,'details'=>$details?:null,'confidential_requested'=>($body['confidential_requested']??false)?1:0,'recontact_requested'=>($body['recontact_requested']??false)?1:0]);
             Response::json(['received'=>true,'email_status'=>'not_configured'],201);
         }
         Response::error('ENDPOINT_NOT_FOUND','Endpoint introuvable.',404);

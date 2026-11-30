@@ -38,6 +38,10 @@ class HostedMediaUrl {
     if (media == null) {
       return false;
     }
+    if (type == 'mp4' &&
+        media.path == '/api/v1/media/replays/${row['id']}/stream') {
+      return true;
+    }
     final extension = type == 'mp4' ? '.mp4' : '.m3u8';
     if (!media.path.toLowerCase().endsWith(extension)) {
       return false;

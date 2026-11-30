@@ -36,6 +36,13 @@ foreach(['replays','channels','smartdtm_vod_playlists'] as $table){
 $public=(string)($config['vod']['public_root']??dirname(__DIR__).'/public');
 $uploads=rtrim($public,'/\\').'/uploads/replays';
 $result['checks']['uploads_directory']=['exists'=>is_dir($uploads),'readable'=>is_readable($uploads),'writable'=>is_writable($uploads)];
+$delivery=(string)($config['vod']['protected_root']??dirname(__DIR__).'/storage/private/video-delivery');
+$shareKey=(string)($config['vod']['share_key']??'');
+$result['checks']['media_access']=['secure_media'=>(bool)($config['vod']['secure_media']??false),
+    'share_key_configured'=>preg_match('/^[a-f0-9]{64}$/iD',$shareKey)===1,
+    'protected_root_configured'=>isset($config['vod']['protected_root'])&&is_string($config['vod']['protected_root'])&&$config['vod']['protected_root']!=='',
+    'protected_root'=>$delivery,'protected_root_exists'=>is_dir($delivery),
+    'protected_root_readable'=>is_readable($delivery)];
 $private=(string)($config['vod']['private_root']??dirname(__DIR__).'/storage/private/video-intake');
 $result['checks']['video_worker']=['proc_open_available'=>function_exists('proc_open'),'private_root'=>$private,'private_root_resolved'=>realpath($private)?:null,'public_root'=>$public,'public_root_resolved'=>realpath($public)?:null,'private_root_exists'=>is_dir($private),'private_root_readable'=>is_readable($private),'private_root_writable'=>is_writable($private),'public_root_exists'=>is_dir($public),'public_root_writable'=>is_writable($public),'ffprobe_configured'=>(string)($config['vod']['ffprobe_bin']??'ffprobe'),'ffmpeg_configured'=>(string)($config['vod']['ffmpeg_bin']??'ffmpeg')];
 $heartbeat=rtrim($private,'/\\').DIRECTORY_SEPARATOR.'.video-worker-last-run';
@@ -49,7 +56,7 @@ $result['checks']['ffprobe']=$binaryVersion((string)($config['vod']['ffprobe_bin
 $result['checks']['ffmpeg']=$binaryVersion((string)($config['vod']['ffmpeg_bin']??'ffmpeg'));
 if(($result['checks']['schema_replays']['ok']??false)===true){
     $lifecycle=($result['checks']['schema_video_lifecycle']['ok']??false)===true?',encoding_queued_at,encoding_started_at,encoding_finished_at':'';
-    $rows=$db->query('SELECT id,tenant_id,channel_id,video_type,video_url,status,encoding_status,encoding_error,published_at,available_until,deleted_at,media_verified_at,rights_confirmed_at,original_storage_key,original_file_bytes,output_file_bytes,output_sha256,media_version'.$lifecycle.' FROM replays ORDER BY id DESC LIMIT 50')->fetchAll();
+    $rows=$db->query('SELECT id,tenant_id,channel_id,video_type,video_url,download_allowed,status,encoding_status,encoding_error,published_at,available_until,deleted_at,media_verified_at,rights_confirmed_at,original_storage_key,original_file_bytes,output_file_bytes,output_sha256,media_version'.$lifecycle.' FROM replays ORDER BY id DESC LIMIT 50')->fetchAll();
     foreach($rows as $row){
         $url=(string)$row['video_url'];$local=str_starts_with($url,'/uploads/replays/')||str_starts_with($url,'uploads/replays/');
         $relative='/'.ltrim($url,'/');
@@ -65,7 +72,8 @@ if(($result['checks']['schema_replays']['ok']??false)===true){
         if(!$local&&parse_url($url,PHP_URL_HOST)!==parse_url((string)($config['vod']['site_url']??''),PHP_URL_HOST))$reasons[]='unapproved_origin';
         $key=(string)($row['original_storage_key']??'');$safeKey=preg_match('#^'.preg_quote((string)(int)$row['tenant_id'],'#').'/[0-9]{4}/[0-9]{2}/[a-f0-9]{40}\.(mp4|mov|mkv|avi|webm)$#D',$key)===1;
         $original=$safeKey?rtrim($private,'/\\').DIRECTORY_SEPARATOR.str_replace('/',DIRECTORY_SEPARATOR,$key):null;
-        $result['checks']['recent_media'][]=['id'=>(int)$row['id'],'tenant_id'=>(int)$row['tenant_id'],'channel_id'=>(int)$row['channel_id'],'type'=>$row['video_type'],'host'=>$local?'local':(parse_url($url,PHP_URL_HOST)?:null),'local_file_exists'=>$local?is_file(rtrim($public,'/\\').$relative):null,'original_file_present'=>!empty($key),'original_file_exists'=>$original!==null?is_file($original):false,'original_file_readable'=>$original!==null&&is_file($original)?is_readable($original):false,'original_file_bytes_on_disk'=>$original!==null&&is_file($original)?filesize($original):null,'original_bytes'=>$row['original_file_bytes'],'status'=>$row['status'],'encoding_status'=>$row['encoding_status'],'encoding_error'=>$row['encoding_error'],'encoding_queued_at'=>$row['encoding_queued_at']??null,'encoding_started_at'=>$row['encoding_started_at']??null,'encoding_finished_at'=>$row['encoding_finished_at']??null,'output_bytes'=>$row['output_file_bytes'],'sha256_present'=>!empty($row['output_sha256']),'media_version_present'=>!empty($row['media_version']),'catalogue_exclusion_reasons'=>$reasons];
+        $protectedFile=$local&&preg_match('#^/uploads/replays/'.preg_quote((string)(int)$row['tenant_id'],'#').'/[0-9]{4}/[0-9]{2}/[a-f0-9]{40}\.mp4$#D',$relative)===1?rtrim($delivery,'/\\').$relative:null;
+        $result['checks']['recent_media'][]=['id'=>(int)$row['id'],'tenant_id'=>(int)$row['tenant_id'],'channel_id'=>(int)$row['channel_id'],'type'=>$row['video_type'],'host'=>$local?'local':(parse_url($url,PHP_URL_HOST)?:null),'local_file_exists'=>$local?is_file(rtrim($public,'/\\').$relative):null,'protected_file_exists'=>$protectedFile!==null?is_file($protectedFile):false,'download_allowed'=>(bool)$row['download_allowed'],'original_file_present'=>!empty($key),'original_file_exists'=>$original!==null?is_file($original):false,'original_file_readable'=>$original!==null&&is_file($original)?is_readable($original):false,'original_file_bytes_on_disk'=>$original!==null&&is_file($original)?filesize($original):null,'original_bytes'=>$row['original_file_bytes'],'status'=>$row['status'],'encoding_status'=>$row['encoding_status'],'encoding_error'=>$row['encoding_error'],'encoding_queued_at'=>$row['encoding_queued_at']??null,'encoding_started_at'=>$row['encoding_started_at']??null,'encoding_finished_at'=>$row['encoding_finished_at']??null,'output_bytes'=>$row['output_file_bytes'],'sha256_present'=>!empty($row['output_sha256']),'media_version_present'=>!empty($row['media_version']),'catalogue_exclusion_reasons'=>$reasons];
     }
 }
 if(($result['checks']['schema_youtube_channels']['ok']??false)===true){

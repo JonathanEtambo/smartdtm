@@ -21,6 +21,7 @@ void main() {
     ThemeMode theme = ThemeMode.light,
     double textScale = 1,
     String version = '9.8.7',
+    Future<bool> Function(Uri)? socialLauncher,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -45,6 +46,7 @@ void main() {
           ),
           home: Scaffold(
             body: SettingsScreen(
+              socialLauncher: socialLauncher,
               packageInfo: Future.value(
                 PackageInfo(
                   appName: 'SmartDTM',
@@ -69,6 +71,8 @@ void main() {
     expect(find.text('SmartDTM'), findsWidgets);
     expect(find.text('CHBP'), findsNothing);
     expect(find.byKey(const Key('settings-brand-header')), findsOneWidget);
+    expect(find.text('Tester les services'), findsNothing);
+    expect(find.text('Connexion SmartDTM'), findsNothing);
     final images = tester.widgetList<Image>(find.byType(Image));
     expect(
       images.any(
@@ -84,15 +88,6 @@ void main() {
     expect(find.text('Version 9.8.7 (42)'), findsOneWidget);
     expect(find.text('Licences des Bibles'), findsOneWidget);
     expect(find.text('Licences des composants'), findsOneWidget);
-    final aboutImages = tester.widgetList<Image>(find.byType(Image));
-    expect(
-      aboutImages.any(
-        (image) =>
-            image.image is AssetImage &&
-            (image.image as AssetImage).assetName == AppAssets.logo,
-      ),
-      isTrue,
-    );
     expect(tester.takeException(), isNull);
   });
 
@@ -112,6 +107,24 @@ void main() {
     await showSettings(tester, size: const Size(1024, 768));
     expect(find.text('+243 816974192'), findsNothing);
     expect(find.byKey(const Key('settings-call-support')), findsNothing);
+  });
+
+  testWidgets('all church social links open the supplied destinations', (tester) async {
+    final opened = <Uri>[];
+    await showSettings(tester, socialLauncher: (uri) async {
+      opened.add(uri);
+      return true;
+    });
+    for (final name in ['whatsapp', 'facebook', 'instagram', 'youtube', 'tiktok', 'x']) {
+      final target = find.byKey(Key('settings-social-$name'));
+      await tester.scrollUntilVisible(target, 180);
+      await tester.tap(target);
+      await tester.pump();
+    }
+    expect(opened, hasLength(6));
+    expect(opened.first.toString(), 'https://whatsapp.com/channel/0029Vb6yPB3DZ4LgSBgg7H1h');
+    expect(opened.last.toString(), 'https://x.com/eglisedtm');
+    expect(tester.takeException(), isNull);
   });
 
   for (final size in [

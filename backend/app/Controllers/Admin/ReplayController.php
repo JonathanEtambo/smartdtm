@@ -5,6 +5,81 @@ use Chbp\Middleware\Permission;use Chbp\Security\Csrf;use Chbp\Services\AuditSer
 
 final class ReplayController {
     public function __construct(private PDO $db,private AuditService $audit,private UploadService $upload,private array $config){}
+    public function edit(int $id,array $input=[],array $errors=[],int $httpStatus=200):never {
+        Permission::enforce('replays.manage');$tenant=Permission::tenantId();
+        $s=$this->db->prepare('SELECT * FROM replays WHERE id=:id AND tenant_id=:tenant AND deleted_at IS NULL LIMIT 1');
+        $s->execute(['id'=>$id,'tenant'=>$tenant]);$item=$s->fetch(PDO::FETCH_ASSOC);
+        if(!$item)Response::view('errors/404',[],404);
+        $language=(string)($item['original_language']?:'fr');
+        $t=$this->db->prepare('SELECT title,COALESCE(full_description,short_description,"") description FROM replay_translations WHERE replay_id=:id AND language_code=:language LIMIT 1');
+        $t->execute(['id'=>$id,'language'=>$language]);$translation=$t->fetch(PDO::FETCH_ASSOC);
+        if(!$translation&&$language!=='fr'){$t->execute(['id'=>$id,'language'=>'fr']);$translation=$t->fetch(PDO::FETCH_ASSOC);}
+        $item=array_replace($item,$translation?:['title'=>$item['slug'],'description'=>''],$input);
+        $p=$this->db->prepare('SELECT id,title,status FROM smartdtm_vod_playlists WHERE tenant_id=:tenant ORDER BY display_order,id LIMIT 100');
+        $p->execute(['tenant'=>$tenant]);$playlists=$p->fetchAll(PDO::FETCH_ASSOC);
+        $links=$this->db->prepare('SELECT playlist_id FROM smartdtm_vod_playlist_items WHERE tenant_id=:tenant AND replay_id=:id');
+        $links->execute(['tenant'=>$tenant,'id'=>$id]);
+        $selectedPlaylists=array_key_exists('playlist_ids',$input)?array_map('intval',(array)$input['playlist_ids']):array_map('intval',$links->fetchAll(PDO::FETCH_COLUMN));
+        $siteUrl=(string)($this->config['vod']['site_url']??'https://live.fermekilo6.com');
+        $thumbnail=(string)($item['thumbnail']??'');
+        $thumbnailUrl=$thumbnail===''?null:(filter_var($thumbnail,FILTER_VALIDATE_URL)?$thumbnail:rtrim($siteUrl,'/').'/'.ltrim($thumbnail,'/'));
+        $videoUrl=(string)($item['video_url']??'');
+        $videoPreviewUrl=($item['encoding_status']??'')==='ready'&&$videoUrl!==''
+            ?((bool)($this->config['vod']['secure_media']??false)?'/admin/media/replays/'.$id:(filter_var($videoUrl,FILTER_VALIDATE_URL)?$videoUrl:rtrim($siteUrl,'/').'/'.ltrim($videoUrl,'/'))):null;
+        Response::view('admin/replays/edit',compact('item','errors','playlists','selectedPlaylists','thumbnailUrl','videoPreviewUrl','siteUrl'),$httpStatus);
+    }
+    public function update(int $id):never {
+        Permission::enforce('replays.manage');Csrf::enforce();$tenant=Permission::tenantId();
+        $s=$this->db->prepare('SELECT * FROM replays WHERE id=:id AND tenant_id=:tenant AND deleted_at IS NULL LIMIT 1');
+        $s->execute(['id'=>$id,'tenant'=>$tenant]);$old=$s->fetch(PDO::FETCH_ASSOC);
+        if(!$old)Response::view('errors/404',[],404);
+        $title=trim((string)($_POST['title']??''));$description=trim((string)($_POST['description']??''));
+        $presenter=trim((string)($_POST['presenter']??''));$status=(string)($_POST['status']??$old['status']);$errors=[];
+        if(mb_strlen($title)<2||mb_strlen($title)>190)$errors['title']='Saisissez un titre de 2 à 190 caractères.';
+        if(mb_strlen($description)>10000)$errors['description']='La description est trop longue (10 000 caractères maximum).';
+        if(mb_strlen($presenter)>190)$errors['presenter']='Le nom est trop long (190 caractères maximum).';
+        if(!in_array($status,['draft','scheduled','published','unpublished'],true)&&$status!==$old['status'])$errors['status']='Statut invalide.';
+        if(($old['encoding_status']??'')!=='ready'&&$status!==$old['status'])$errors['status']='Le statut ne peut pas changer pendant la préparation de la vidéo.';
+        if($status==='published'&&$old['status']!=='published'&&(($old['encoding_status']??'')!=='ready'||empty($old['video_url'])||empty($old['media_verified_at'])||empty($old['rights_confirmed_at'])))$errors['status']='Le fichier et ses droits doivent être vérifiés avant publication.';
+        $published=$this->dateField('published_at',$errors);$expires=$this->dateField('available_until',$errors);
+        if($status==='scheduled'&&$published===null)$errors['published_at']='Indiquez une date de publication pour programmer la vidéo.';
+        if($published!==null&&$expires!==null&&$expires<=$published)$errors['available_until']='La fin de disponibilité doit suivre la publication.';
+        $ids=$_POST['playlist_ids']??[];
+        if(!is_array($ids)||count($ids)>100)$errors['playlist_ids']='Sélection de playlists invalide.';
+        if(is_array($ids))foreach($ids as $value){if(!is_string($value)||!ctype_digit($value)){$errors['playlist_ids']='Sélection de playlists invalide.';break;}}
+        $ids=is_array($ids)?array_values(array_unique(array_map('intval',$ids))):[];
+        if($ids&&min($ids)<1)$errors['playlist_ids']='Sélection de playlists invalide.';
+        if($ids){$known=$this->db->prepare('SELECT id FROM smartdtm_vod_playlists WHERE tenant_id=:tenant');$known->execute(['tenant'=>$tenant]);$allowed=array_map('intval',$known->fetchAll(PDO::FETCH_COLUMN));if(array_diff($ids,$allowed))$errors['playlist_ids']='Une playlist n’appartient pas à cette église.';}
+        $input=['title'=>$title,'description'=>$description,'presenter'=>$presenter,'status'=>$status,
+            'published_at'=>(string)($_POST['published_at']??''),'available_until'=>(string)($_POST['available_until']??''),'playlist_ids'=>$ids];
+        $thumbnailPath=null;$thumbnail=(string)($old['thumbnail']??'');
+        if(isset($_FILES['thumbnail_file'])&&($_FILES['thumbnail_file']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){
+            try{$public=(string)($this->config['vod']['public_root']??dirname(__DIR__,3).'/public');
+                $relative=$this->upload->image($_FILES['thumbnail_file'],$tenant,$public.'/uploads/replays/thumbnails',(int)($this->config['upload']['image_mb']??5));
+                $thumbnail='/uploads/replays/thumbnails/'.$relative;$thumbnailPath=$public.$thumbnail;
+            }catch(\Throwable){$errors['thumbnail_file']='Image invalide ou transfert impossible. Utilisez un JPG, PNG ou WebP autorisé.';}
+        }elseif(($_POST['remove_thumbnail']??null)==='1'){$thumbnail='';}
+        if($errors){$this->discardUploadedFile((string)($this->config['vod']['public_root']??dirname(__DIR__,3).'/public'),$thumbnailPath);$this->edit($id,$input,$errors,422);}
+        try{
+            $this->db->beginTransaction();
+            $u=$this->db->prepare('UPDATE replays SET presenter=:presenter,status=:status,requested_status=:status_requested,published_at=:published,available_until=:expires,thumbnail=:thumbnail,updated_by=:user WHERE id=:id AND tenant_id=:tenant AND deleted_at IS NULL');
+            $requestedStatus=in_array($status,['draft','scheduled','published','unpublished'],true)?$status:($old['requested_status']??null);
+            $u->execute(['presenter'=>$presenter?:null,'status'=>$status,'status_requested'=>$requestedStatus,'published'=>$published,'expires'=>$expires,'thumbnail'=>$thumbnail?:null,'user'=>(int)($_SESSION['user']['id']??0),'id'=>$id,'tenant'=>$tenant]);
+            $language=(string)($old['original_language']?:'fr');
+            $t=$this->db->prepare('SELECT id FROM replay_translations WHERE replay_id=:id AND language_code=:language LIMIT 1');$t->execute(['id'=>$id,'language'=>$language]);$translationId=$t->fetchColumn();
+            if($translationId){$t=$this->db->prepare('UPDATE replay_translations SET title=:title,short_description=:description,full_description=:full WHERE id=:id');$t->execute(['title'=>$title,'description'=>$description,'full'=>$description,'id'=>$translationId]);}
+            else{$t=$this->db->prepare('INSERT INTO replay_translations(replay_id,language_code,title,short_description,full_description) VALUES(:id,:language,:title,:description,:full)');$t->execute(['id'=>$id,'language'=>$language,'title'=>$title,'description'=>$description,'full'=>$description]);}
+            $current=$this->db->prepare('SELECT playlist_id FROM smartdtm_vod_playlist_items WHERE tenant_id=:tenant AND replay_id=:id');$current->execute(['tenant'=>$tenant,'id'=>$id]);$currentIds=array_map('intval',$current->fetchAll(PDO::FETCH_COLUMN));
+            $remove=$this->db->prepare('DELETE FROM smartdtm_vod_playlist_items WHERE tenant_id=:tenant AND replay_id=:replay AND playlist_id=:playlist');
+            foreach(array_diff($currentIds,$ids) as $playlist)$remove->execute(['tenant'=>$tenant,'replay'=>$id,'playlist'=>$playlist]);
+            $next=$this->db->prepare('SELECT COALESCE(MAX(display_order),-1)+1 FROM smartdtm_vod_playlist_items WHERE tenant_id=:tenant AND playlist_id=:playlist');
+            $add=$this->db->prepare('INSERT INTO smartdtm_vod_playlist_items(playlist_id,tenant_id,replay_id,display_order) VALUES(:playlist,:tenant,:replay,:position)');
+            foreach(array_diff($ids,$currentIds) as $playlist){$next->execute(['tenant'=>$tenant,'playlist'=>$playlist]);$add->execute(['playlist'=>$playlist,'tenant'=>$tenant,'replay'=>$id,'position'=>(int)$next->fetchColumn()]);}
+            $this->audit->record($tenant,'update','replays',$id,['status'=>$old['status'],'thumbnail'=>$old['thumbnail']],['status'=>$status,'title'=>$title,'thumbnail'=>$thumbnail,'playlist_ids'=>$ids]);
+            $this->db->commit();
+        }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();$this->discardUploadedFile((string)($this->config['vod']['public_root']??dirname(__DIR__,3).'/public'),$thumbnailPath);throw $e;}
+        Flash::set('success','Vidéo mise à jour.');header('Location: /admin/replays/'.$id.'/preview',true,303);exit;
+    }
     public function create(array $item=[],array $errors=[],int $httpStatus=200):never {Permission::enforce('replays.manage');$tenant=Permission::tenantId();Response::view('admin/replays/form',['item'=>$item,'errors'=>$errors,'playlists'=>$this->vodPlaylists($tenant),'limits'=>$this->limits()],$httpStatus);}
     public function store():never {Permission::enforce('replays.manage');if(UploadService::postMaxExceeded())$this->create([],['video_file'=>'La requête dépasse post_max_size du serveur PHP.'],413);Csrf::enforce();$tenant=Permission::tenantId();$title=trim((string)($_POST['title']??''));$slug=trim((string)($_POST['slug']??''));$language=(string)($_POST['original_language']??'fr');$videoUrl=trim((string)($_POST['video_url']??''));$errors=[];
         if($title==='')$errors['title']='Le titre est obligatoire.';if($slug==='')$slug='video-'.bin2hex(random_bytes(8));if(!preg_match('/^[a-z0-9-]+$/',$slug))$errors['slug']='Utilisez des minuscules, chiffres et tirets.';if(!in_array($language,['fr','en','ru'],true))$errors['original_language']='Langue invalide.';
@@ -37,6 +112,7 @@ final class ReplayController {
         if($status==='published'&&$originalKey===null&&!$verified)$errors['video_url']='Le fichier doit répondre avant publication (MP4/HLS et type MIME correct).';
         if(($status==='published'||$originalKey!==null)&&!$rights)$errors['rights_confirmed']='Confirmez les droits du fichier original.';
         if($download&&(!$rights||$originalKey===null))$errors['download_allowed']='Le téléchargement nécessite un fichier original téléversé et vérifié.';
+        if($download&&($_POST['download_rights_confirmed']??null)!=='1')$errors['download_rights_confirmed']='Confirmez les droits de téléchargement du fichier.';
         $playlistId=max(0,(int)($_POST['playlist_id']??0));
         if($playlistId>0&&!$this->vodPlaylistExists($tenant,$playlistId))$errors['playlist_id']='Playlist indisponible.';
         $channelId=max(0,(int)($_POST['channel_id']??0));
@@ -62,7 +138,37 @@ final class ReplayController {
         $workerRun=$this->workerLastRun();
         $direct=(bool)($this->config['vod']['direct_mp4']??true);$secure=(bool)($this->config['vod']['secure_media']??false);
         $siteUrl=(string)($this->config['vod']['site_url']??'https://live.fermekilo6.com');
-        Response::view('admin/replays/preview',compact('replay','publicRoot','privateRoot','phpTmp','original','workerRun','direct','siteUrl','secure'));
+        $shareKey=(string)($this->config['vod']['share_key']??'');
+        $shareConfigured=preg_match('/^[a-f0-9]{64}$/iD',$shareKey)===1;
+        Response::view('admin/replays/preview',compact('replay','publicRoot','privateRoot','phpTmp','original','workerRun','direct','siteUrl','secure','shareConfigured'));
+    }
+    public function setDownloadPermission(int $id):never {
+        Permission::enforce('replays.manage');Csrf::enforce();$tenant=Permission::tenantId();
+        $allow=($_POST['allow_download']??null)==='1';
+        if(!in_array($_POST['allow_download']??null,['0','1'],true))Response::view('errors/404',[],404);
+        if($allow&&($_POST['download_rights_confirmed']??null)!=='1'){
+            Flash::set('error','Confirmez les droits de téléchargement avant d’autoriser la vidéo.');
+            header('Location: /admin/replays/'.$id.'/preview',true,303);exit;
+        }
+        $s=$this->db->prepare('SELECT id,tenant_id,status,video_type,video_url,encoding_status,rights_confirmed_at,media_verified_at,original_storage_key,original_file_bytes,download_allowed FROM replays WHERE id=:id AND tenant_id=:tenant AND deleted_at IS NULL LIMIT 1');
+        $s->execute(['id'=>$id,'tenant'=>$tenant]);$row=$s->fetch(PDO::FETCH_ASSOC);
+        if(!$row)Response::view('errors/404',[],404);
+        if($allow){
+            $original=$this->originalDiagnostic($row);
+            $valid=$row['status']==='published'&&$row['video_type']==='mp4'&&$row['encoding_status']==='ready'
+                &&!empty($row['rights_confirmed_at'])&&!empty($row['media_verified_at'])&&!empty($row['original_storage_key'])
+                &&$original['state']==='present'&&(int)$original['bytes']===(int)$row['original_file_bytes'];
+            if(!$valid){Flash::set('error','Téléchargement refusé : la vidéo publiée, les droits et le fichier original doivent être vérifiés.');header('Location: /admin/replays/'.$id.'/preview',true,303);exit;}
+        }
+        $this->db->beginTransaction();
+        try{
+            $update=$this->db->prepare('UPDATE replays SET download_allowed=:allowed WHERE id=:id AND tenant_id=:tenant AND deleted_at IS NULL');
+            $update->execute(['allowed'=>$allow?1:0,'id'=>$id,'tenant'=>$tenant]);
+            if((bool)$row['download_allowed']!==$allow)$this->audit->record($tenant,'download_permission','replays',$id,['download_allowed'=>(bool)$row['download_allowed']],['download_allowed'=>$allow]);
+            $this->db->commit();
+        }catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}
+        Flash::set('success',$allow?'Téléchargement autorisé pour cette vidéo. Activez la distribution protégée avant de tester le téléchargement dans l’application.':'Téléchargement désactivé pour cette vidéo.');
+        header('Location: /admin/replays/'.$id.'/preview',true,303);exit;
     }
     public function retry(int $id):never {
         Permission::enforce('replays.manage');Csrf::enforce();$tenant=Permission::tenantId();

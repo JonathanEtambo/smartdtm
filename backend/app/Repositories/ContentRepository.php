@@ -63,4 +63,6 @@ final class ContentRepository {
     private function origin():string {$site=getenv('SMARTDTM_VOD_SITE_URL')?:'https://live.fermekilo6.com';$parts=parse_url($site);if(!is_array($parts)||($parts['scheme']??'')!=='https'||empty($parts['host']))return 'https://live.fermekilo6.com';return 'https://'.$parts['host'];}
     private function programTimes(array $row):array {try{$zone=new \DateTimeZone((string)($row['timezone']??'Africa/Kinshasa'));foreach(['start_at'=>'starts_at','end_at'=>'ends_at'] as $source=>$target){$date=\DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',(string)$row[$source],$zone);$row[$target]=$date?$date->format(DATE_ATOM):null;}}catch(\Throwable){$row['starts_at']=null;$row['ends_at']=null;}return $row;}
     private function tenantTimezone(int $tenant):string {$s=$this->db->prepare('SELECT timezone FROM tenants WHERE id=:id');$s->execute(['id'=>$tenant]);$value=(string)($s->fetchColumn()?:'Africa/Kinshasa');try{new \DateTimeZone($value);return $value;}catch(\Throwable){return 'Africa/Kinshasa';}}
-    priva
+    private function page(array $q): array {$per=max(1,min(100,(int)($q['per_page']??20)));$page=max(1,(int)($q['page']??1));return [$per,($page-1)*$per];}
+    private function language(array $q): string {return ApiLanguage::resolve($q,$this->languages,$this->defaultLanguage);}
+}

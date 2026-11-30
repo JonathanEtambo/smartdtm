@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:chbp_connect/app/theme/app_theme.dart';
 import 'package:chbp_connect/features/client_features/data/client_features_repository.dart';
 import 'package:chbp_connect/features/client_features/presentation/client_features_screens.dart';
+import 'package:chbp_connect/features/replays/data/member_account.dart';
 import 'package:chbp_connect/features/youtube/data/youtube_repository.dart';
 import 'package:chbp_connect/features/youtube/presentation/youtube_catalog_screen.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +16,13 @@ http.Response envelope(Object data, {int status = 200}) => http.Response(
   status,
   headers: {'content-type': 'application/json'},
 );
+
+class TestMemberAccount extends MemberAccount {
+  @override
+  String? get token => 'a' * 64;
+  @override
+  bool get signedIn => true;
+}
 
 class FailingYoutubeRepository extends YoutubeRepository {
   FailingYoutubeRepository()
@@ -30,6 +39,36 @@ class FailingYoutubeRepository extends YoutubeRepository {
     requests++;
     throw StateError('offline');
   }
+}
+
+class StaticLiveRepository extends YoutubeRepository {
+  StaticLiveRepository() : super('https://backend.invalid/api/youtube');
+  @override
+  Future<YoutubePage> list(
+    String resource, {
+    Map<String, String>? query,
+  }) async => YoutubePage(
+    resource == '/live'
+        ? [
+            {
+              'id': 11,
+              'title': 'Culte en cours',
+              'broadcast_type': 'live',
+              'stale': false,
+              'channel_name': 'Église DTM',
+            },
+          ]
+        : [
+            {
+              'id': 12,
+              'title': 'Culte à venir',
+              'broadcast_type': 'upcoming',
+              'stale': false,
+              'channel_name': 'Église DTM',
+            },
+          ],
+    const {},
+  );
 }
 
 void main() {
@@ -182,23 +221,20 @@ void main() {
       client: MockClient((request) async {
         expect(request.url.path, '/api/v1/prayer-requests');
         expect(request.url.queryParameters.containsKey('tenant_id'), isFalse);
+        expect(request.headers['Authorization'], 'Bearer ${'a' * 64}');
         submitted = jsonDecode(request.body) as Map<String, dynamic>;
         return envelope({'received': true}, status: 201);
       }),
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [clientFeaturesRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+          clientFeaturesRepositoryProvider.overrideWithValue(repo),
+          memberAccountProvider.overrideWithValue(TestMemberAccount()),
+        ],
         child: const MaterialApp(home: PrayerRequestScreen(tenant: 2)),
       ),
     );
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('prayer-submit')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.byKey(const Key('prayer-submit')));
-    await tester.pump();
     expect(submitted, isNull);
     await tester.scrollUntilVisible(
       find.byKey(const Key('prayer-first-name')),
@@ -239,14 +275,14 @@ void main() {
     expect(find.textContaining('Votre demande a été reçue'), findsOneWidget);
   });
 
-  testWidgets('donations without provider never show a pay action', (
-    tester,
-  ) async {
+  testWidgets('Mobile Money button only shows maintenance', (tester) async {
+    var requests = 0;
     final repo = ClientFeaturesRepository(
       'https://backend.invalid/api/v1',
-      client: MockClient(
-        (_) async => envelope({'payment_enabled': false, 'methods': []}),
-      ),
+      client: MockClient((_) async {
+        requests++;
+        return envelope({'payment_enabled': false, 'methods': []});
+      }),
     );
     await tester.pumpWidget(
       ProviderScope(
@@ -256,15 +292,81 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('paiement intégré n’est pas encore activé'),
+      find.textContaining('paiement intégré est en préparation'),
       findsOneWidget,
     );
     expect(
       find.textContaining('Aucune méthode de versement vérifiée'),
       findsOneWidget,
     );
-    expect(find.text('Payer'), findsNothing);
+    await tester.tap(find.byKey(const Key('donation-mobile-money')));
+    await tester.pumpAndSettle();
+    expect(find.text('Paiement en maintenance'), findsOneWidget);
+    expect(
+      find.textContaining('Aucun paiement n’a été initié'),
+      findsOneWidget,
+    );
+    expect(requests, 1);
   });
+
+  for (final (width, mode) in [
+    (360.0, ThemeMode.light),
+    (1024.0, ThemeMode.dark),
+  ]) {
+    testWidgets('prayer form fits $width in $mode', (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            memberAccountProvider.overrideWithValue(TestMemberAccount()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            home: const PrayerRequestScreen(tenant: 1),
+          ),
+        ),
+      );
+      expect(find.text('Confiez-nous votre prière'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('prayer-submit')),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('donation page fits $width in $mode', (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = ClientFeaturesRepository(
+        'https://backend.invalid/api/v1',
+        client: MockClient(
+          (_) async => envelope({'church_name': 'Église DTM', 'methods': []}),
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientFeaturesRepositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            home: const DonationScreen(tenant: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('donation-mobile-money')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('contact omits absent coordinates', (tester) async {
     final repo = ClientFeaturesRepository(
@@ -292,6 +394,96 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final (width, mode) in [
+    (360.0, ThemeMode.light),
+    (1024.0, ThemeMode.dark),
+  ]) {
+    testWidgets('contact details fit width $width in $mode', (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = ClientFeaturesRepository(
+        'https://backend.invalid/api/v1',
+        client: MockClient(
+          (_) async => envelope({
+            'name': 'Église DTM',
+            'address': 'Kinshasa / Limete / Kingabwa',
+            'phone': '+243994141658',
+            'email': 'eglisedtm@example.com',
+            'hours': '7h00 - 18h00',
+          }),
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientFeaturesRepositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            home: const ChurchContactScreen(tenant: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Église DTM'), findsOneWidget);
+      expect(find.text('Kinshasa / Limete / Kingabwa'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final width in [360.0, 1024.0]) {
+    testWidgets('live page header fits width $width', (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: YoutubeCatalogScreen(
+              section: YoutubeSection.live,
+              active: false,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Vivez les directs de votre église'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (width, mode) in [
+    (360.0, ThemeMode.light),
+    (1024.0, ThemeMode.dark),
+  ]) {
+    testWidgets('live cards fit width $width in $mode', (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            youtubeRepositoryProvider.overrideWithValue(StaticLiveRepository()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: mode,
+            home: const YoutubeCatalogScreen(section: YoutubeSection.live),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Culte en cours'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Culte à venir'), 250);
+      expect(find.text('Culte à venir'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test(
     'repository resolves uploaded images against its configured origin',

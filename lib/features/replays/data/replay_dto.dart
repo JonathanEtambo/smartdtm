@@ -74,5 +74,7 @@ class ReplayDto {
     expectedBytes: _outputBytes,
     expectedSha256: json['output_sha256']?.toString(),
     mediaVersion: json['media_version']?.toString(),
+    shareUrl: HostedMediaUrl.resolve(json['share_url']?.toString())?.toString(),
+    tenantId: (json['tenant_id'] as num?)?.toInt() ?? 0,
   );
 }

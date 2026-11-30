@@ -18,7 +18,7 @@ final class ShareLinkService {
     }
     public function decode(int $tenant,string $code):?int {
         if($tenant<1||!preg_match('/^[A-Za-z0-9_-]{48}$/D',$code))return null;
-        $raw=base64_decode(strtr($code,'-_','+/').'==',true);
+        $raw=base64_decode(strtr($code,'-_','+/').str_repeat('=',(4-strlen($code)%4)%4),true);
         if($raw===false||strlen($raw)!==36)return null;
         $plain=openssl_decrypt(substr($raw,12,8),'aes-256-gcm',$this->key,OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,20,16),(string)$tenant);
         if($plain===false||strlen($plain)!==8)return null;

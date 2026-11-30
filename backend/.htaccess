@@ -1,11 +1,15 @@
 Options -Indexes
 DirectoryIndex index.php index.html
 RewriteEngine On
+<IfModule mod_setenvif.c>
+SetEnvIfNoCase Authorization "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>
 
 RewriteRule ^(?:app|bin|bootstrap|config|database|storage|tests)(?:/|$) - [F,L,NC]
 RewriteRule ^(?:\.env|\.git|composer\.(?:json|lock)|phpunit\.xml)$ - [F,L,NC]
 
 RewriteRule ^assets/(.*)$ public/assets/$1 [L,NC]
+RewriteRule ^\.well-known/assetlinks\.json$ public/.well-known/assetlinks.json [L,NC]
 RewriteRule ^uploads/(.*)$ public/uploads/$1 [L,NC]
 RewriteRule ^setup(?:/(.*))?$ public/setup/index.php [QSA,L,NC]
 

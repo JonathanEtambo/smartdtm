@@ -1,5 +1,6 @@
 import 'package:chbp_connect/app/app.dart';
 import 'package:chbp_connect/core/storage/preferences.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,7 +9,10 @@ Future<void> launch(
   WidgetTester tester, {
   Map<String, Object> values = const {},
 }) async {
-  SharedPreferences.setMockInitialValues({'smartdtm.onboarded': true, ...values});
+  SharedPreferences.setMockInitialValues({
+    'smartdtm.onboarded': true,
+    ...values,
+  });
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
@@ -59,6 +63,13 @@ void main() {
   testWidgets('theme changes and persists', (tester) async {
     await launch(tester);
     await tester.tap(find.text('Paramètres'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find
+          .ancestor(of: find.text('Sombre'), matching: find.byType(ListView))
+          .first,
+      const Offset(0, -260),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sombre'));
     await tester.pumpAndSettle();

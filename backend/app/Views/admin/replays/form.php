@@ -14,6 +14,8 @@
 <label>Playlist <select name="playlist_id"><option value="0">Aucune</option><?php foreach($playlists as $row):?><option value="<?=(int)$row['id']?>"><?=$h($row['title'])?></option><?php endforeach;?></select></label>
 <h2>3. Publication</h2>
 <label><input type="checkbox" name="rights_confirmed" value="1" required> Je confirme disposer des droits de diffusion de ce fichier.<?php if(isset($errors['rights_confirmed'])):?><small class="field-error"><?=$h($errors['rights_confirmed'])?></small><?php endif;?></label>
+<label><input type="checkbox" name="download_allowed" value="1" <?=!empty($item['download_allowed'])?'checked':''?>> Autoriser le téléchargement de cette vidéo originale.<?php if(isset($errors['download_allowed'])):?><small class="field-error"><?=$h($errors['download_allowed'])?></small><?php endif;?></label>
+<label><input type="checkbox" name="download_rights_confirmed" value="1" <?=!empty($item['download_rights_confirmed'])?'checked':''?>> Si j’autorise le téléchargement, je confirme en détenir les droits.<?php if(isset($errors['download_rights_confirmed'])):?><small class="field-error"><?=$h($errors['download_rights_confirmed'])?></small><?php endif;?></label>
 <progress id="upload-progress" max="100" value="0" hidden style="width:100%"></progress><p id="upload-message" role="status" aria-live="polite"></p>
 <div class="actions"><button type="submit">Publier la vidéo</button><a href="/admin/replays">Annuler</a></div>
 </form>
