@@ -148,6 +148,39 @@ void main() {
     expect(find.text('PRIÈRE DU SOIR'), findsOneWidget);
   });
 
+  testWidgets('announcement with no action exposes its full long description', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final description = List.filled(
+      35,
+      'La communauté se retrouve pour prier.',
+    ).join(' ');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AnnouncementCarousel(
+            tenant: 1,
+            items: [
+              {'title': 'Soirée de prière', 'description': description},
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Lire l’annonce  →'));
+    await tester.pumpAndSettle();
+    final fullText = tester.widget<SelectableText>(find.byType(SelectableText));
+    expect(fullText.data, description);
+    expect(find.text('Ouvrir le lien'), findsNothing);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
   testWidgets(
     'announcement carousel handles empty, manual and automatic pages',
     (tester) async {

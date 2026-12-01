@@ -117,11 +117,11 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: assets/branding/icon/smartdtm_icon.png
-    background_color: "#0A192F"
-    theme_color: "#0A192F"
+    background_color: "#02103D"
+    theme_color: "#02103D"
   image_path: assets/branding/icon/smartdtm_icon.png
-  adaptive_icon_background: "#051D55"
-  adaptive_icon_foreground: assets/branding/icon/smartdtm_icon.png
+  adaptive_icon_background: "#02103D"
+  adaptive_icon_foreground: assets/branding/icon/smartdtm_adaptive_foreground.png
   windows:
     generate: true
     image_path: assets/branding/icon/smartdtm_icon.png
@@ -130,13 +130,13 @@ flutter_launcher_icons:
   remove_alpha_ios: true
 
 flutter_native_splash:
-  color: "#0A192F"
+  color: "#02103D"
   image: assets/branding/icon/smartdtm_icon.png
-  color_dark: "#0A192F"
+  color_dark: "#02103D"
   image_dark: assets/branding/icon/smartdtm_icon.png
   android_12:
-    color: "#0A192F"
-    image: assets/branding/icon/smartdtm_icon.png
+    color: "#02103D"
+    image: assets/branding/icon/smartdtm_adaptive_foreground.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,22 +1,15 @@
-# Guide de marque CHBP
+# Identité visuelle SmartDTM
 
-## Identité
+Le sceau officiel de l’Assemblée Chrétienne La Dernière Trompette est conservé dans `assets/branding/source/dtm_official.jpg`. Le fond bleu du fichier est `#02103D`. Afficher l’image carrée avec `BoxFit.contain` ou `object-fit: contain`, sans l’étirer.
 
-Le logo officiel est le monogramme circulaire bleu et or fourni dans `src/images/logo1.png`. Il est toujours affiché avec `BoxFit.contain`, sans déformation. `ChbpLogo` est le composant Flutter canonique. Roboto/typographie système Material assure la compatibilité latin et cyrillique.
+Les ressources actives sont `assets/branding/logo/smartdtm_logo.png` et `assets/branding/icon/smartdtm_icon.png` pour Flutter, et `backend/public/assets/branding/smartdtm_logo_2026.png` pour le site PHP. Le chemin PHP versionné évite de réutiliser l’ancien logo mis en cache. Les fichiers `losambo_connect_*` et `chbp_*` sont distincts et ne font pas partie de cette identité.
 
-## Palette
+Pour régénérer les ressources après une modification autorisée du logo source :
 
-- Or premium `#D4AF37` : détails institutionnels et accents rares.
-- Or mat `#C5A059` : séparateurs secondaires.
-- Bleu nuit `#0A192F` : fond sombre, lecteur, navigation.
-- Bleu royal `#1E40AF` : actions du thème clair.
-- Cyan `#00F0FF` : actions/éléments actifs et progression.
-- Direct `#E53935`, succès `#22C55E`, avertissement `#F59E0B`, erreur `#EF4444`.
+```powershell
+python scripts/generate_smartdtm_brand_assets.py
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+```
 
-Le gradient premium va de `#0F2027` à `#203A43` puis `#2C5364`, haut-gauche vers bas-droite. Il est réservé au splash, aux zones premium et aux fallbacks.
-
-## Composants
-
-Rayons : 10/16/24/32 px. Espacements : 4/8/16/24/32/48 px. Les cartes utilisent une bordure légère et une ombre seulement pour les zones majeures. Le cyan porte l’action ; l’or ne concurrence jamais la navigation. Le badge rouge est réservé au direct et inclut icône plus libellé, afin que la couleur ne soit pas le seul signal.
-
-`TenantBrandingConfig` permet de remplacer logo, icône, nom, vidéo et couleurs sans réécrire les widgets.
+Les deux commandes Dart régénèrent les icônes Android, iOS, Windows et Web ainsi que les écrans de démarrage. Le script Python produit aussi les icônes macOS. Après modification des ressources, reconstruire l’application et redéployer `backend/bootstrap/app.php`, `backend/app/Views/public/home.php` et le logo Web versionné.

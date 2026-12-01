@@ -28,7 +28,7 @@ $safeAction = static function (mixed $value): ?string {
     $parts = parse_url($url);
     return is_array($parts) && ($parts['scheme'] ?? '') === 'https' && !empty($parts['host']) ? $url : null;
 };
-$churchLogo = $safeImage($contact['logo'] ?? null) ?? CHBP_BRAND_LOGO;
+$churchLogo = CHBP_BRAND_LOGO;
 $brandLogo = CHBP_BRAND_LOGO;
 $siteUrl = rtrim((string)(getenv('SMARTDTM_VOD_SITE_URL') ?: 'https://live.fermekilo6.com'), '/');
 
@@ -59,7 +59,7 @@ $socialLinks = [
     ['name' => 'Instagram', 'icon' => 'instagram', 'url' => 'https://www.instagram.com/eglisedtm?knvt=MTlnNWdwcGRzbXE2bg=='],
     ['name' => 'YouTube', 'icon' => 'youtube', 'url' => 'https://youtube.com/@eglisedtm?si=zdBf4EF5Xg2b6QMX'],
     ['name' => 'TikTok', 'icon' => 'tiktok', 'url' => 'https://www.tiktok.com/@eglisedtm?_r=1&_t=ZS-9BqS64ofDjY'],
-    ['name' => 'X', 'icon' => 'x', 'url' => 'https://x.com/eglisedtm'],
+    ['name' => 'X', 'icon' => 'twitter-x', 'url' => 'https://x.com/eglisedtm'],
 ];
 ?><!doctype html>
 <html lang="fr">
@@ -181,11 +181,11 @@ $socialLinks = [
         <?php if ($hours !== ''): ?><div class="contact-line"><span>Accueil</span><strong><?=$h($hours)?></strong></div><?php endif; ?>
         <?php if ($website !== '' && ($url = $safeAction($website))): ?><a class="text-link" href="<?=$h($url)?>">Site officiel <span aria-hidden="true">↗</span></a><?php endif; ?>
         <div class="social-block"><h4>Suivez l’Église DTM</h4><div class="social-links">
-            <?php foreach ($socialLinks as $social): ?><a href="<?=$h($social['url'])?>" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" class="social-icon"><use href="/assets/social-icons.svg#<?=$h($social['icon'])?>"></use></svg><span><?=$h($social['name'])?></span><span aria-hidden="true">↗</span></a><?php endforeach; ?>
+            <?php foreach ($socialLinks as $social): ?><a href="<?=$h($social['url'])?>" target="_blank" rel="noopener noreferrer"><img class="social-icon" src="/assets/bootstrap-social/<?=$h($social['icon'])?>.svg" width="18" height="18" alt=""><span><?=$h($social['name'])?></span><span aria-hidden="true">↗</span></a><?php endforeach; ?>
         </div></div>
         <?php if ($address === '' && $phone === '' && $email === '' && $website === ''): ?><p>Les coordonnées seront publiées prochainement.</p><?php endif; ?>
     </div></section>
 </main>
-<footer class="site-footer"><div><a class="footer-brand" href="#accueil"><img src="<?=$h($churchLogo)?>" alt="" width="48" height="48"><strong><?=$h($church)?></strong></a><p>DTM — Divine Experience · Propulsé par SmartDTM</p><div class="footer-social" aria-label="Réseaux sociaux de l’Église DTM"><?php foreach ($socialLinks as $social): ?><a href="<?=$h($social['url'])?>" target="_blank" rel="noopener noreferrer" aria-label="<?=$h($social['name'])?>"><svg aria-hidden="true" class="social-icon"><use href="/assets/social-icons.svg#<?=$h($social['icon'])?>"></use></svg></a><?php endforeach; ?></div></div><nav aria-label="Navigation de pied de page"><a href="#eglise">Notre église</a><a href="#horaires">Cultes</a><a href="#programmes">Programmes</a><a href="#contact">Contact</a></nav><div class="footer-bottom"><span>© <?=date('Y')?> <?=$h($church)?></span><a href="/admin/login">Administration</a></div></footer>
+<footer class="site-footer"><div><a class="footer-brand" href="#accueil"><img src="<?=$h($churchLogo)?>" alt="" width="48" height="48"><strong><?=$h($church)?></strong></a><p>DTM — Divine Experience · Propulsé par SmartDTM</p><div class="footer-social" aria-label="Réseaux sociaux de l’Église DTM"><?php foreach ($socialLinks as $social): ?><a href="<?=$h($social['url'])?>" target="_blank" rel="noopener noreferrer" aria-label="<?=$h($social['name'])?>"><img class="social-icon" src="/assets/bootstrap-social/<?=$h($social['icon'])?>.svg" width="18" height="18" alt=""></a><?php endforeach; ?></div></div><nav aria-label="Navigation de pied de page"><a href="#eglise">Notre église</a><a href="#horaires">Cultes</a><a href="#programmes">Programmes</a><a href="#contact">Contact</a></nav><div class="footer-bottom"><span>© <?=date('Y')?> <?=$h($church)?></span><a href="/admin/login">Administration</a></div></footer>
 </body>
 </html>

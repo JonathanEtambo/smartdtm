@@ -19,14 +19,33 @@ class ChbpLogo extends StatelessWidget {
     return Semantics(
       label: TenantBrandingConfig.chbp.appName,
       image: true,
-      child: Image.asset(
-        fullLogo
-            ? TenantBrandingConfig.chbp.logoAsset
-            : TenantBrandingConfig.chbp.iconAsset,
-        width: fullLogo ? (size > 0 ? size * 3.2 : 260) : size,
-        height: fullLogo ? (size > 0 ? size * 1.3 : 106) : size,
-        fit: BoxFit.contain,
-      ),
+      child: fullLogo
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset(
+                  TenantBrandingConfig.chbp.logoAsset,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(width: 9),
+                Text(
+                  TenantBrandingConfig.chbp.appName,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: size * .48,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            )
+          : Image.asset(
+              TenantBrandingConfig.chbp.iconAsset,
+              width: size,
+              height: size,
+              fit: BoxFit.contain,
+            ),
     );
   }
 }

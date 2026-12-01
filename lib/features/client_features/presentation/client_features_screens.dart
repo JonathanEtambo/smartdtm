@@ -230,6 +230,108 @@ class _AnnouncementCarouselState extends State<AnnouncementCarousel>
     }
   }
 
+  Future<void> _showAnnouncement(Map<String, dynamic> item) async {
+    _pauseTicks = 100000;
+    final image = '${item['image_url'] ?? ''}';
+    final action = '${item['action_url'] ?? ''}';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final size = MediaQuery.sizeOf(dialogContext);
+        return Dialog(
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: SizedBox(
+            width: size.width < 700 ? size.width - 32 : 620,
+            height: size.height * .82,
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (image.isNotEmpty)
+                          SizedBox(
+                            height: size.width < 500 ? 180 : 260,
+                            child: Image.network(
+                              image,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${item['category'] ?? 'Annonce'}'
+                                    .toUpperCase(),
+                                style: const TextStyle(
+                                  color: AppColors.premiumGold,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.3,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                '${item['title'] ?? ''}',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              SelectableText(
+                                '${item['description'] ?? ''}',
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  height: 1.65,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Fermer'),
+                      ),
+                      if (action.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            _action(action);
+                          },
+                          icon: const Icon(Icons.open_in_new_rounded),
+                          label: const Text('Ouvrir le lien'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    _pauseTicks = 2;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
@@ -275,9 +377,7 @@ class _AnnouncementCarouselState extends State<AnnouncementCarousel>
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: '${item['action_url'] ?? ''}'.isEmpty
-                            ? null
-                            : () => _action('${item['action_url']}'),
+                        onTap: () => _showAnnouncement(item),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -367,22 +467,20 @@ class _AnnouncementCarouselState extends State<AnnouncementCarousel>
                                             : Colors.white,
                                       ),
                                     ),
-                                    if ('${item['action_url'] ?? ''}'
-                                        .isNotEmpty)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 10),
-                                        child: Text(
-                                          'Voir l’annonce  →',
-                                          style: TextStyle(
-                                            color: image.isEmpty
-                                                ? Theme.of(
-                                                    context,
-                                                  ).colorScheme.primary
-                                                : Colors.white,
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: Text(
+                                        'Lire l’annonce  →',
+                                        style: TextStyle(
+                                          color: image.isEmpty
+                                              ? Theme.of(
+                                                  context,
+                                                ).colorScheme.primary
+                                              : Colors.white,
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1131,16 +1229,8 @@ class ChurchContactScreen extends ConsumerWidget {
           style: const TextStyle(color: Color(0xFFD0DDEA), height: 1.4),
         ),
       ],
-      if (c['logo'] is String && '${c['logo']}'.startsWith('https://')) ...[
-        const SizedBox(height: 10),
-        Image.network(
-          '${c['logo']}',
-          width: 68,
-          height: 68,
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-        ),
-      ],
+      const SizedBox(height: 10),
+      Image.asset(AppAssets.logo, width: 68, height: 68, fit: BoxFit.contain),
     ],
   );
 }

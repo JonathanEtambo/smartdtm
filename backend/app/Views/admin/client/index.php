@@ -2,27 +2,35 @@
 use Chbp\Security\Csrf;
 $labels=['announcements'=>'Annonces','playlists'=>'Playlists','contact'=>'Contact de l’église','prayers'=>'Demandes de prière','methods'=>'Méthodes de versement','donations'=>'Contributions'];
 $title=$labels[$section]??'Administration';
+if($section==='announcements')$extraStylesheet='/assets/announcement-editor.css';
 require dirname(__DIR__,2).'/layouts/header.php';
 $h=static fn(mixed $v):string=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
 $value=static fn(string $key):string=>$h($item[$key]??'');
 ?>
-<p class="crumb">Administration / <?=$h($title)?></p><h1><?=$h($title)?></h1>
+<?php if($section!=='announcements'): ?><p class="crumb">Administration / <?=$h($title)?></p><h1><?=$h($title)?></h1><?php endif; ?>
 <?php if($section==='announcements'): ?>
-<section class="panel"><h2><?=$item?'Modifier l’annonce':'Nouvelle annonce'?></h2>
-<form class="admin-form" method="post" enctype="multipart/form-data" action="/admin/client/announcements<?=$item?'/'.(int)$item['id']:''?>"><?=Csrf::field()?>
-<label>Titre<input name="title" required maxlength="190" value="<?=$value('title')?>"></label>
-<label>Description<textarea name="description" required maxlength="5000" rows="4"><?=$value('description')?></textarea></label>
-<label>Catégorie<input name="category" maxlength="80" value="<?=$value('category')?>"></label>
-<label>Image (PNG, JPG ou WebP, facultative)<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
-<input type="hidden" name="image_url" value="<?=$value('image_url')?>">
-<?php if(!empty($item['image_url'])):?><img class="news-thumb" src="<?=$value('image_url')?>" alt="Image actuelle"><?php endif;?>
-<label>Début (UTC)<input type="datetime-local" name="starts_at" required value="<?=$h(isset($item['starts_at'])?str_replace(' ','T',substr((string)$item['starts_at'],0,16)):gmdate('Y-m-d\TH:i'))?>"></label>
-<label>Fin (UTC, facultative)<input type="datetime-local" name="ends_at" value="<?=$h(isset($item['ends_at'])?str_replace(' ','T',substr((string)$item['ends_at'],0,16)):'')?>"></label>
-<label>Ordre<input type="number" name="display_order" min="-999" max="999" value="<?=$h($item['display_order']??0)?>"></label>
-<label>Action (URL HTTPS ou chemin interne, facultatif)<input name="action_url" maxlength="2048" value="<?=$value('action_url')?>"></label>
-<label>État<select name="status"><?php foreach(['draft'=>'Brouillon','published'=>'Publiée','disabled'=>'Désactivée'] as $key=>$label):?><option value="<?=$key?>" <?=($item['status']??'draft')===$key?'selected':''?>><?=$label?></option><?php endforeach;?></select></label>
-<button>Enregistrer</button><?php if($item):?><a href="/admin/client/announcements">Nouvelle annonce</a><?php endif;?>
-</form></section>
+<div class="announcement-page">
+<div class="announcement-heading"><div><p class="crumb">Administration / Annonces</p><h1><?=$item?'Modifier l’annonce':'Publier une annonce'?></h1><p>Rédigez une information claire pour la page d’accueil et l’application SmartDTM.</p></div><?php if($item):?><a class="button secondary" href="/admin/client/announcements">Nouvelle annonce</a><?php endif;?></div>
+<form class="announcement-editor" method="post" enctype="multipart/form-data" action="/admin/client/announcements<?=$item?'/'.(int)$item['id']:''?>"><?=Csrf::field()?>
+<div class="announcement-editor-main">
+<fieldset class="announcement-group"><legend><span>01</span> Le message</legend><p class="announcement-help">Le titre et la description apparaissent dans « À la une ».</p>
+<label for="announcement-title">Titre <span class="required">*</span></label><input id="announcement-title" name="title" required maxlength="190" value="<?=$value('title')?>" placeholder="Ex. Soirée de prière et d’adoration">
+<label for="announcement-description">Description <span class="required">*</span></label><textarea id="announcement-description" name="description" required maxlength="5000" rows="6" placeholder="Présentez le lieu, la date et les informations utiles."><?=$value('description')?></textarea><small>La description complète reste consultable dans l’application.</small>
+<label for="announcement-category">Catégorie</label><input id="announcement-category" name="category" maxlength="80" value="<?=$value('category')?>" placeholder="Ex. Vie de l’église">
+</fieldset>
+<fieldset class="announcement-group"><legend><span>02</span> Visuel et lien</legend><p class="announcement-help">Ajoutez une image pour mettre l’annonce en valeur. Le lien est facultatif.</p>
+<label for="announcement-image">Image <small>PNG, JPG ou WebP</small></label><input id="announcement-image" type="file" name="image" accept="image/png,image/jpeg,image/webp"><input type="hidden" name="image_url" value="<?=$value('image_url')?>">
+<?php if(!empty($item['image_url'])):?><div class="announcement-current-image"><img src="<?=$value('image_url')?>" alt="Image actuelle de l’annonce"><span>Image actuelle</span></div><?php endif;?>
+<label for="announcement-action">Lien d’action <small>facultatif</small></label><input id="announcement-action" name="action_url" maxlength="2048" value="<?=$value('action_url')?>" placeholder="https://… ou /videos/…"><small>Une URL HTTPS ou un chemin interne SmartDTM.</small>
+</fieldset>
+</div>
+<div class="announcement-editor-side" aria-label="Paramètres de publication"><fieldset class="announcement-group"><legend><span>03</span> Publication</legend><p class="announcement-help">Choisissez quand l’annonce apparaît et son état.</p>
+<label for="announcement-status">État</label><select id="announcement-status" name="status"><?php foreach(['draft'=>'Brouillon','published'=>'Publiée','disabled'=>'Désactivée'] as $key=>$label):?><option value="<?=$key?>" <?=($item['status']??'draft')===$key?'selected':''?>><?=$label?></option><?php endforeach;?></select>
+<label for="announcement-start">Début <small>UTC</small></label><input id="announcement-start" type="datetime-local" name="starts_at" required value="<?=$h(isset($item['starts_at'])?str_replace(' ','T',substr((string)$item['starts_at'],0,16)):gmdate('Y-m-d\TH:i'))?>">
+<label for="announcement-end">Fin <small>UTC · facultatif</small></label><input id="announcement-end" type="datetime-local" name="ends_at" value="<?=$h(isset($item['ends_at'])?str_replace(' ','T',substr((string)$item['ends_at'],0,16)):'')?>">
+<label for="announcement-order">Ordre d’affichage</label><input id="announcement-order" type="number" name="display_order" min="-999" max="999" value="<?=$h($item['display_order']??0)?>"><small>Les annonces prioritaires peuvent être placées en premier.</small>
+</fieldset><div class="announcement-save"><button type="submit"><?=$item?'Enregistrer les modifications':'Enregistrer l’annonce'?></button><p>Vous pouvez conserver un brouillon avant publication.</p></div></div>
+</form></div>
 <?php elseif($section==='playlists'): ?>
 <section class="panel"><h2><?=$item?'Modifier la playlist':'Nouvelle playlist'?></h2>
 <form class="admin-form" method="post" action="/admin/client/playlists<?=$item?'/'.(int)$item['id']:''?>"><?=Csrf::field()?>
