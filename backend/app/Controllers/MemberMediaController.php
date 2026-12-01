@@ -19,6 +19,7 @@ final class MemberMediaController {
         $this->https();
         $ip=(string)($_SERVER['REMOTE_ADDR']??'unknown');
         if(in_array($action,['register','login'],true)){
+            $this->checkBrowserOrigin(false);
             if($method!=='POST')Response::error('METHOD_NOT_ALLOWED','Méthode non autorisée.',405);
             if(!RateLimiter::allow('member-'.$action.':'.$tenant.':'.$ip,$action==='register'?4:8,3600,dirname(__DIR__,2).'/storage/cache/rate-limit'))Response::error('RATE_LIMITED','Veuillez réessayer plus tard.',429);
             if((int)($_SERVER['CONTENT_LENGTH']??0)>2048)Response::error('VALIDATION_ERROR','Requête trop grande.',422);
@@ -34,13 +35,17 @@ final class MemberMediaController {
                 }
                 throw $e;
             }
-            setcookie('smartdtm_member_media',$result['access_token'],['expires'=>time()+7*86400,'path'=>'/api/v1/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+            setcookie('smartdtm_member_media',$result['access_token'],['expires'=>time()+7*86400,'path'=>'/api/v1/','secure'=>$this->secureRequest(),'httponly'=>true,'samesite'=>'Lax']);
             Response::json($result,$action==='register'?201:200);
         }
         if($method!=='GET'&&$method!=='POST')Response::error('METHOD_NOT_ALLOWED','Méthode non autorisée.',405);
-        $token=$this->bearer()?:$this->mediaCookie();$member=$this->auth->authenticate($tenant,$token);
+        $bearer=$this->bearer();$token=$bearer?:$this->mediaCookie();$member=$this->auth->authenticate($tenant,$token);
         if(!$member)Response::error('UNAUTHORIZED','Connexion requise.',401);
-        if($action==='me'&&$method==='GET')Response::json(['id'=>(int)$member['id'],'tenant_id'=>$tenant,'email'=>$member['email'],'display_name'=>$member['display_name']]);
+        if($bearer===''&&$method==='POST')$this->checkBrowserOrigin(true);
+        if($action==='me'&&$method==='GET'){
+            $s=$this->db->prepare('SELECT photo_url,thoughts_role,thoughts_publish_enabled,created_at FROM smartdtm_members WHERE id=? AND tenant_id=? LIMIT 1');$s->execute([(int)$member['id'],$tenant]);$profile=$s->fetch(PDO::FETCH_ASSOC)?:[];
+            Response::json(['id'=>(int)$member['id'],'tenant_id'=>$tenant,'email'=>$member['email'],'display_name'=>$member['display_name'],'photo_url'=>$profile['photo_url']??null,'thoughts_role'=>$profile['thoughts_role']??'member','can_publish_thoughts'=>in_array($profile['thoughts_role']??'member',['pastor','leader'],true)&&(int)($profile['thoughts_publish_enabled']??0)===1,'created_at'=>$profile['created_at']??null]);
+        }
         if($action==='profile'&&$method==='POST'){
             $body=$this->accountBody();
             if(!is_string($body['display_name']??null))Response::error('VALIDATION_ERROR','Nom invalide.',422);
@@ -56,7 +61,7 @@ final class MemberMediaController {
             catch(\DomainException){Response::error('AUTH_FAILED','Mot de passe actuel incorrect.',401);}
             Response::json(['changed'=>true]);
         }
-        if($action==='logout'&&$method==='POST'){$this->auth->revoke($tenant,$token);setcookie('smartdtm_member_media','',['expires'=>time()-3600,'path'=>'/api/v1/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);Response::json(['revoked'=>true]);}
+        if($action==='logout'&&$method==='POST'){$this->auth->revoke($tenant,$token);setcookie('smartdtm_member_media','',['expires'=>time()-3600,'path'=>'/api/v1/','secure'=>$this->secureRequest(),'httponly'=>true,'samesite'=>'Lax']);Response::json(['revoked'=>true]);}
         Response::error('METHOD_NOT_ALLOWED','Méthode non autorisée.',405);
     }
 
@@ -153,8 +158,15 @@ final class MemberMediaController {
         $value=$_COOKIE['smartdtm_member_media']??'';
         return is_string($value)&&preg_match('/^[a-f0-9]{64}$/D',$value)?$value:'';
     }
+    private function checkBrowserOrigin(bool $cookieWrite):void {
+        $origin=(string)($_SERVER['HTTP_ORIGIN']??'');
+        $allowed=[];foreach([(string)($this->config['url']??''),(string)($this->config['vod']['site_url']??'')] as $url){$parts=parse_url($url);if(is_array($parts)&&isset($parts['scheme'],$parts['host']))$allowed[]=strtolower($parts['scheme'].'://'.$parts['host'].(isset($parts['port'])?':'.$parts['port']:''));}
+        if($origin!==''&&!in_array(strtolower($origin),$allowed,true))Response::error('FORBIDDEN','Origine non autorisée.',403);
+        if($cookieWrite&&($origin===''||($_SERVER['HTTP_X_REQUESTED_WITH']??'')!=='XMLHttpRequest'))Response::error('FORBIDDEN','Requête Web non autorisée.',403);
+    }
     private function https():void {
         if(($this->config['environment']??'production')==='production'&&!in_array(strtolower((string)($_SERVER['HTTPS']??'')),['on','1'],true))Response::error('HTTPS_REQUIRED','Connexion sécurisée requise.',403);
     }
+    private function secureRequest():bool {return in_array(strtolower((string)($_SERVER['HTTPS']??'')),['on','1'],true);}
     private function rangeError(int $size):never {header('Content-Range: bytes */'.$size);Response::error('RANGE_INVALID','Plage invalide.',416);}
 }

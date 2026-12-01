@@ -20,7 +20,7 @@ final class ClientFeaturesRepository {
     }
 
     public function announcements(int $tenant): array {
-        return $this->rows('SELECT id,title,description,category,image_url,action_url,starts_at,ends_at FROM announcements WHERE tenant_id=? AND status="published" AND starts_at<=UTC_TIMESTAMP() AND (ends_at IS NULL OR ends_at>UTC_TIMESTAMP()) ORDER BY display_order ASC,starts_at DESC,id DESC LIMIT 12', [$tenant]);
+        return $this->rows('SELECT id,title,description,category,image_url,action_url,starts_at,ends_at FROM announcements WHERE tenant_id=? AND content_type="announcement" AND status="published" AND starts_at<=UTC_TIMESTAMP() AND (ends_at IS NULL OR ends_at>UTC_TIMESTAMP()) ORDER BY display_order ASC,starts_at DESC,id DESC LIMIT 12', [$tenant]);
     }
 
     public function playlists(int $tenant): array {
@@ -54,6 +54,7 @@ final class ClientFeaturesRepository {
         if (in_array($type, ['prayers','donations'], true) && isset($filter['status']) && is_string($filter['status']) && preg_match('/^[a-z_]{2,20}$/D', $filter['status'])) {
             $where .= ' AND status=?'; $args[] = $filter['status'];
         }
+        if ($type === 'announcements') $where .= ' AND content_type="announcement"';
         if ($type === 'donations') {
             foreach (['from' => '>=', 'to' => '<='] as $key => $op) {
                 if (isset($filter[$key]) && is_string($filter[$key]) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $filter[$key])) {
@@ -66,7 +67,7 @@ final class ClientFeaturesRepository {
 
     public function adminFind(string $type, int $tenant, int $id): ?array {
         $table = match ($type) { 'announcements'=>'announcements', 'playlists'=>'video_playlists', 'methods'=>'donation_methods', default=>throw new \InvalidArgumentException('TYPE_INVALID') };
-        return $this->rows('SELECT * FROM '.$table.' WHERE tenant_id=? AND id=? LIMIT 1', [$tenant,$id])[0] ?? null;
+        return $this->rows('SELECT * FROM '.$table.' WHERE tenant_id=? AND id=?'.($type==='announcements'?' AND content_type="announcement"':'').' LIMIT 1', [$tenant,$id])[0] ?? null;
     }
 
     public function saveAnnouncement(int $tenant, ?int $id, array $d): int {
@@ -75,7 +76,7 @@ final class ClientFeaturesRepository {
             $this->run('INSERT INTO announcements(title,description,category,image_url,action_url,starts_at,ends_at,display_order,status,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?)', [...$args,$tenant]);
             return (int)$this->db->lastInsertId();
         }
-        $this->run('UPDATE announcements SET title=?,description=?,category=?,image_url=?,action_url=?,starts_at=?,ends_at=?,display_order=?,status=? WHERE id=? AND tenant_id=?', [...$args,$id,$tenant]);
+        $this->run('UPDATE announcements SET title=?,description=?,category=?,image_url=?,action_url=?,starts_at=?,ends_at=?,display_order=?,status=? WHERE id=? AND tenant_id=? AND content_type="announcement"', [...$args,$id,$tenant]);
         return $id;
     }
 
@@ -135,6 +136,6 @@ final class ClientFeaturesRepository {
 
     public function remove(string $type, int $tenant, int $id): int {
         $table = match ($type) { 'announcements'=>'announcements', 'playlists'=>'video_playlists', 'methods'=>'donation_methods', default=>throw new \InvalidArgumentException('TYPE_INVALID') };
-        return $this->run('DELETE FROM '.$table.' WHERE id=? AND tenant_id=?', [$id,$tenant]);
+        return $this->run('DELETE FROM '.$table.' WHERE id=? AND tenant_id=?'.($type==='announcements'?' AND content_type="announcement"':''), [$id,$tenant]);
     }
 }

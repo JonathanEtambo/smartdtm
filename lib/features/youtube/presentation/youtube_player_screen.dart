@@ -15,6 +15,7 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 import '../../../core/storage/preferences.dart';
 import '../../../core/config/environment.dart';
 import '../../../core/constants/app_assets.dart';
+import '../../replays/data/media_view_tracker.dart';
 import '../../../app/theme/app_colors.dart';
 import '../data/youtube_repository.dart';
 import '../../bible/presentation/bible_screen.dart';
@@ -42,6 +43,8 @@ class _PlayerState extends ConsumerState<YoutubePlayerScreen>
   int? _playerErrorCode;
   bool _autoplayBlocked = false;
   bool _ended = false;
+  bool _viewRecorded = false;
+  int? _viewCount;
   String get _playerOrigin {
     const override = String.fromEnvironment('SMARTDTM_PLAYER_ORIGIN');
     if (override.isNotEmpty) return override;
@@ -142,6 +145,15 @@ class _PlayerState extends ConsumerState<YoutubePlayerScreen>
     if (!mounted) return;
     try {
       final data = jsonDecode(message) as Map<String, dynamic>;
+      if (data['event'] == 'position' && !_viewRecorded && data['seconds'] is num && (data['seconds'] as num) > 0) {
+        _viewRecorded = true;
+        unawaited(_video.then((video) async {
+          if (video['broadcast_type'] == 'live') {
+            final count = await MediaViewTracker.record(kind: 'live', id: widget.id);
+            if (mounted && count != null) setState(() => _viewCount = count);
+          }
+        }).catchError((Object _) {}));
+      }
       if (data['event'] == 'ready') {
         _readyTimeout?.cancel();
         setState(() => _ready = true);
@@ -601,6 +613,11 @@ class _PlayerState extends ConsumerState<YoutubePlayerScreen>
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  if (video['broadcast_type'] == 'live' || (int.tryParse('${video['smartdtm_view_count'] ?? 0}') ?? 0) > 0) Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('${_viewCount ?? video['smartdtm_view_count'] ?? 0} vues du direct dans SmartDTM',
+                      style: Theme.of(context).textTheme.bodySmall),
                   ),
                   const SizedBox(height: 16),
                   ClipRRect(

@@ -9,6 +9,7 @@ use Chbp\Services\AuditService;
 use Chbp\Services\MemberAuthService;
 use Chbp\Support\RateLimiter;
 use Chbp\Support\Response;
+use Chbp\Support\Flash;
 use PDO;
 
 final class ClientFeaturesController {
@@ -66,7 +67,7 @@ final class ClientFeaturesController {
         if($church>0&&(int)$user['tenant_id']!==$church)Response::view('errors/403',[],403);
         $roles = match ($section) {
             'announcements','playlists' => ['super_admin','tenant_admin','editor'],
-            'contact','methods','donations','prayers' => ['super_admin','tenant_admin'],
+            'contact','methods','donations','prayers','thought-auth' => ['super_admin','tenant_admin'],
             default => [],
         };
         if (!in_array($user['role'],$roles,true)) Response::view('errors/403',[],403);
@@ -83,6 +84,41 @@ final class ClientFeaturesController {
     }
 
     public function admin(string $path, string $method): never {
+        if($path==='/admin/client/thought-auth'||preg_match('#^/admin/client/thought-auth/([1-9][0-9]*)/status$#D',$path,$thoughtMatch)){
+            $tenant=$this->guard('thought-auth');header('Cache-Control: no-store, private');
+            if(isset($thoughtMatch[1])&&$method==='POST'){
+                Csrf::enforce();$status=(string)($_POST['status']??'');$title=trim((string)($_POST['title']??''));$description=trim((string)($_POST['description']??''));$scripture=trim((string)($_POST['scripture_reference']??''));
+                if(!in_array($status,['draft','published','disabled'],true)||mb_strlen($title)>190||mb_strlen($description)<3||mb_strlen($description)>5000||mb_strlen($scripture)>190)Response::error('VALIDATION_ERROR','Pensée invalide.',422);
+                $s=$this->db->prepare('SELECT author_public_consent FROM announcements WHERE tenant_id=? AND id=? AND content_type IN ("thought_day","thought_week") LIMIT 1');$s->execute([$tenant,(int)$thoughtMatch[1]]);$consent=$s->fetchColumn();if($consent===false)Response::error('RESOURCE_NOT_FOUND','Pensée introuvable.',404);
+                if($status==='published'&&(int)$consent!==1)Response::error('VALIDATION_ERROR','Consentement public de l’auteur requis.',422);
+                $s=$this->db->prepare('UPDATE announcements SET title=:title,description=:description,scripture_reference=:scripture,status=:status WHERE tenant_id=:tenant AND id=:id AND content_type IN ("thought_day","thought_week")');$s->execute(['title'=>$title?:'Pensée','description'=>$description,'scripture'=>$scripture?:null,'status'=>$status,'tenant'=>$tenant,'id'=>(int)$thoughtMatch[1]]);
+                $this->audit($tenant,'update','thoughts',(int)$thoughtMatch[1]);header('Location: /admin/client/thought-auth',true,303);exit;
+            }
+            if(isset($thoughtMatch[1]))Response::view('errors/404',[],404);
+            if($method==='POST'){
+                if(($_POST['action']??'')==='create_member'){
+                    Csrf::enforce();
+                    $name=is_string($_POST['display_name']??null)?$_POST['display_name']:'';
+                    $email=is_string($_POST['email']??null)?$_POST['email']:'';
+                    $password=is_string($_POST['password']??null)?$_POST['password']:'';
+                    $role=is_string($_POST['thoughts_role']??null)?$_POST['thoughts_role']:'member';
+                    try{$memberId=(new MemberAuthService($this->db))->createByAdmin($tenant,$email,$password,$name,$role,isset($_POST['thoughts_publish_enabled']));}
+                    catch(\DomainException){Flash::set('error','Cette adresse e-mail possède déjà un compte My DTM. Recherchez-le dans la liste.');header('Location: /admin/client/thought-auth',true,303);exit;}
+                    catch(\InvalidArgumentException){Flash::set('error','Vérifiez le nom, l’adresse e-mail, le rôle et le mot de passe temporaire (12 caractères minimum).');header('Location: /admin/client/thought-auth',true,303);exit;}
+                    $this->audit($tenant,'create','smartdtm_members',$memberId);
+                    Flash::set('success','Compte My DTM créé. Communiquez le mot de passe temporaire au membre par un canal sûr.');header('Location: /admin/client/thought-auth',true,303);exit;
+                }
+                Csrf::enforce();$id=filter_var($_POST['member_id']??null,FILTER_VALIDATE_INT)?:0;$role=is_string($_POST['thoughts_role']??null)?$_POST['thoughts_role']:'member';$enabled=isset($_POST['thoughts_publish_enabled'])?1:0;
+                if($id<1||!in_array($role,['member','pastor','leader'],true))Response::error('VALIDATION_ERROR','Droit invalide.',422);
+                $s=$this->db->prepare('SELECT id FROM smartdtm_members WHERE id=? AND tenant_id=? AND status="active" LIMIT 1');$s->execute([$id,$tenant]);if(!$s->fetchColumn())Response::error('RESOURCE_NOT_FOUND','Membre introuvable.',404);
+                $s=$this->db->prepare('UPDATE smartdtm_members SET thoughts_role=:role,thoughts_publish_enabled=:enabled WHERE id=:id AND tenant_id=:tenant AND status="active"');$s->execute(['role'=>$role,'enabled'=>$role==='member'?0:$enabled,'id'=>$id,'tenant'=>$tenant]);
+                $this->audit($tenant,'update','thought-auth',$id);header('Location: /admin/client/thought-auth',true,303);exit;
+            }
+            if($method!=='GET')Response::view('errors/404',[],404);
+            $s=$this->db->prepare('SELECT id,email,display_name,thoughts_role,thoughts_publish_enabled FROM smartdtm_members WHERE tenant_id=? ORDER BY id DESC LIMIT 200');$s->execute([$tenant]);$members=$s->fetchAll(PDO::FETCH_ASSOC);
+            $s=$this->db->prepare('SELECT a.id,a.title,a.description,a.scripture_reference,a.content_type,a.status,a.starts_at,a.ends_at,m.display_name author_name FROM announcements a LEFT JOIN smartdtm_members m ON m.id=a.author_member_id WHERE a.tenant_id=? AND a.content_type IN ("thought_day","thought_week") ORDER BY a.id DESC LIMIT 200');$s->execute([$tenant]);$thoughts=$s->fetchAll(PDO::FETCH_ASSOC);
+            Response::view('admin/client/thought_auth',compact('members','thoughts'));
+        }
         if ($path==='/admin/client/donations/export' && $method==='GET') {
             $tenant=$this->guard('donations');
             header('Cache-Control: no-store, private');

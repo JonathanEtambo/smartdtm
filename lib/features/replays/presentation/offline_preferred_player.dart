@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/member_account.dart';
 import '../data/guest_media_access.dart';
 import '../data/secure_offline_video_store.dart';
+import '../data/media_view_tracker.dart';
 import '../domain/media_models.dart';
 import 'hosted_video_player.dart';
 import 'member_video_player.dart';
@@ -22,6 +24,10 @@ class _OfflinePreferredPlayerState extends ConsumerState<OfflinePreferredPlayer>
   OfflinePlayback? playback;
   String? checkedAccount;
   bool checking = false;
+  void _started() {
+    unawaited(MediaViewTracker.record(kind: 'replay', id: widget.replay.id));
+    widget.onStarted?.call();
+  }
   @override
   void dispose() { playback?.close(); store?.close(); super.dispose(); }
 
@@ -61,9 +67,9 @@ class _OfflinePreferredPlayerState extends ConsumerState<OfflinePreferredPlayer>
         child: Center(child: CircularProgressIndicator())); }
       final local = playback;
       if (local != null) { return HostedVideoPlayer(url: local.url,
-        autoplay: widget.autoplay, onProgress: widget.onProgress, onStarted: widget.onStarted); }
+        autoplay: widget.autoplay, onProgress: widget.onProgress, onStarted: _started); }
       return MemberVideoPlayer(url: widget.replay.videoUrl, autoplay: widget.autoplay,
-        onProgress: widget.onProgress, onStarted: widget.onStarted);
+        onProgress: widget.onProgress, onStarted: _started);
     });
   }
 }

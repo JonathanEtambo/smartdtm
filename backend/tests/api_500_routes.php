@@ -10,7 +10,7 @@ putenv('SMARTDTM_VIDEO_PUBLIC_ROOT='.$publicRoot);
 try{
     $db=new PDO('sqlite:'.$database);
     $db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
-    $db->exec('CREATE TABLE replays(id INTEGER PRIMARY KEY,tenant_id INTEGER,channel_id INTEGER,program_id INTEGER,slug TEXT,video_type TEXT,video_url TEXT,thumbnail TEXT,duration_seconds INTEGER,published_at TEXT,status TEXT,original_language TEXT,download_allowed INTEGER,media_verified_at TEXT,rights_confirmed_at TEXT,available_until TEXT,deleted_at TEXT,encoding_status TEXT,output_file_bytes INTEGER,output_sha256 TEXT,media_version TEXT)');
+    $db->exec('CREATE TABLE replays(id INTEGER PRIMARY KEY,tenant_id INTEGER,channel_id INTEGER,program_id INTEGER,slug TEXT,video_type TEXT,video_url TEXT,thumbnail TEXT,duration_seconds INTEGER,view_count INTEGER DEFAULT 0,published_at TEXT,status TEXT,original_language TEXT,download_allowed INTEGER,media_verified_at TEXT,rights_confirmed_at TEXT,available_until TEXT,deleted_at TEXT,encoding_status TEXT,output_file_bytes INTEGER,output_sha256 TEXT,media_version TEXT)');
     $db->exec('CREATE TABLE replay_translations(replay_id INTEGER,language_code TEXT,title TEXT,short_description TEXT)');
     $db->exec('CREATE TABLE channels(id INTEGER PRIMARY KEY,tenant_id INTEGER,name TEXT,slug TEXT,description TEXT,country_code TEXT,language TEXT,logo_url TEXT,stream_url TEXT,stream_type TEXT,source_type TEXT,availability_status TEXT,is_featured INTEGER,is_visible INTEGER,status TEXT,rights_status TEXT,category_id INTEGER,display_order INTEGER)');
     $db->exec('CREATE TABLE categories(id INTEGER PRIMARY KEY,tenant_id INTEGER,slug TEXT)');

@@ -29,10 +29,11 @@ $isSharePage = !empty($sharePage);
     <div class="secure-intro">
         <p class="eyebrow">REDIFFUSION · ÉGLISE DTM</p>
         <h1><?=$h($title)?></h1>
+        <p id="view-count"><?= (int)($video['view_count']??0) ?> vues sur SmartDTM</p>
         <?php if ($description !== ''): ?><p><?=$h($description)?></p><?php endif; ?>
     </div>
     <div class="secure-frame">
-        <video id="video" data-source="<?=$h($source)?>" controls controlslist="nodownload" playsinline preload="none" poster="<?=$h($video['thumbnail_url'] ?? '')?>" aria-label="Lecture de <?=$h($title)?>"></video>
+        <video id="video" data-replay-id="<?=(int)$video['id']?>" data-source="<?=$h($source)?>" controls controlslist="nodownload" playsinline preload="none" poster="<?=$h($video['thumbnail_url'] ?? '')?>" aria-label="Lecture de <?=$h($title)?>"></video>
         <button type="button" id="play-video" class="secure-play-overlay" disabled><span aria-hidden="true">▶</span> Lire la vidéo</button>
     </div>
     <p id="auth-error" class="secure-status" role="status" aria-live="polite">Préparation du lecteur…</p>

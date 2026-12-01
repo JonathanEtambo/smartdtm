@@ -32,7 +32,7 @@ try {
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->exec('CREATE TABLE users(id INTEGER PRIMARY KEY,tenant_id INTEGER,role TEXT,status TEXT);
         INSERT INTO users VALUES(1,1,"tenant_admin","active");
-        CREATE TABLE announcements(id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER,title TEXT,description TEXT,category TEXT,image_url TEXT,action_url TEXT,starts_at TEXT,ends_at TEXT,display_order INTEGER,status TEXT);
+        CREATE TABLE announcements(id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER,title TEXT,description TEXT,category TEXT,image_url TEXT,action_url TEXT,starts_at TEXT,ends_at TEXT,display_order INTEGER,status TEXT,content_type TEXT DEFAULT "announcement");
         CREATE TABLE audit_logs(tenant_id INTEGER,user_id INTEGER,action TEXT,entity_type TEXT,entity_id INTEGER,old_values TEXT,new_values TEXT,ip_address TEXT,user_agent TEXT);');
     $pipes=[];
     $process=proc_open([PHP_BINARY,__FILE__,'--post',$path],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,null,['bypass_shell'=>true]);

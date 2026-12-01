@@ -66,6 +66,7 @@ class ReplayDto {
       config: ApiConfig(baseUrl: '${VodConfig.siteUrl}/api/v1'),
     ),
     publishedAt: DateTime.tryParse(json['published_at']?.toString() ?? ''),
+    viewCount: int.tryParse('${json['view_count'] ?? 0}') ?? 0,
     channelId: (json['channel_id'] as num?)?.toInt(),
     programId: (json['program_id'] as num?)?.toInt(),
     status: json['status']?.toString() ?? 'unknown',

@@ -325,6 +325,9 @@ class _VodPlaylistScreenState extends ConsumerState<VodPlaylistScreen> {
                   selected.shortDescription.resolve('fr'),
                   style: const TextStyle(color: _muted),
                 ),
+                const SizedBox(height: 4),
+                Text('${selected.viewCount} ${selected.viewCount == 1 ? 'vue' : 'vues'} sur SmartDTM',
+                  style: const TextStyle(color: _muted, fontSize: 12)),
                 const SizedBox(height: 8),
                 ReplayVideoActions(replay: selected),
                 const SizedBox(height: 8),
@@ -389,8 +392,8 @@ class _VodPlaylistScreenState extends ConsumerState<VodPlaylistScreen> {
                       ),
                       subtitle: Text(
                         videos[i].duration > Duration.zero
-                            ? '${videos[i].duration.inMinutes}:${(videos[i].duration.inSeconds % 60).toString().padLeft(2, '0')}'
-                            : 'Durée indisponible',
+                            ? '${videos[i].duration.inMinutes}:${(videos[i].duration.inSeconds % 60).toString().padLeft(2, '0')} · ${videos[i].viewCount} vues'
+                            : '${videos[i].viewCount} vues',
                         style: const TextStyle(color: _muted),
                       ),
                       trailing: const Icon(Icons.play_arrow, color: _gold),

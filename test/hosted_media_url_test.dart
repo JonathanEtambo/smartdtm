@@ -38,6 +38,11 @@ void main() {
     }
   });
 
+  test('maps the server playback count into the replay detail', () {
+    expect(ReplayDto({...base, 'view_count': '12'}).toDomain().viewCount, 12);
+    expect(ReplayDto(base).toDomain().viewCount, 0);
+  });
+
   test('rejects foreign origins and another tenant path', () {
     expect(
       HostedMediaUrl.isReplay({

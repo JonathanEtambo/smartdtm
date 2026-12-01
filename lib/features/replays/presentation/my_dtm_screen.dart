@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_selector/file_selector.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../client_features/presentation/client_features_screens.dart';
 import '../data/member_account.dart';
 import 'member_video_player.dart';
+import 'thoughts_screen.dart';
 
 class MyDtmScreen extends ConsumerStatefulWidget {
   const MyDtmScreen({super.key});
@@ -14,6 +16,17 @@ class MyDtmScreen extends ConsumerStatefulWidget {
 class _MyDtmScreenState extends ConsumerState<MyDtmScreen> {
   bool form = false, register = false;
   String? error;
+
+  Future<void> _changePhoto() async {
+    const group=XTypeGroup(label:'Photos',extensions:['jpg','jpeg','png','webp']);
+    final file=await openFile(acceptedTypeGroups:[group]);if(file==null)return;
+    final bytes=await file.readAsBytes();
+    if(!mounted)return;
+    final confirmed=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(title:const Text('Aperçu de la photo'),content:ClipOval(child:Image.memory(bytes,width:180,height:180,fit:BoxFit.cover)),actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Annuler')),FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Utiliser cette photo'))]));
+    if(confirmed!=true)return;
+    try{await ref.read(memberAccountProvider).updatePhoto(file);if(mounted)setState(()=>error=null);}
+    catch(e){if(mounted)setState(()=>error='Photo refusée : $e');}
+  }
 
   Future<void> _editProfile() async {
     final account = ref.read(memberAccountProvider);
@@ -72,10 +85,15 @@ class _MyDtmScreenState extends ConsumerState<MyDtmScreen> {
             const SizedBox(height: 20),
             if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             if (account.signedIn) ...[
-              Card(child: Column(children: [
-                ListTile(leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                  title: Text(account.displayName ?? 'Membre My DTM'), subtitle: Text(account.email ?? '')),
+              Card(clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(24)),child:Column(children: [
+                Container(width:double.infinity,padding:const EdgeInsets.all(24),decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF0B2448),Color(0xFF1C4269)])),child:Wrap(spacing:18,runSpacing:14,crossAxisAlignment:WrapCrossAlignment.center,children:[
+                  CircleAvatar(radius:43,backgroundColor:const Color(0xFFD6B56C),backgroundImage:account.photoUrl==null?null:NetworkImage(account.photoUrl!),child:account.photoUrl==null?Image.asset(AppAssets.appIcon,width:62,height:62):null),
+                  Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('MON PROFIL',style:TextStyle(color:Color(0xFFD6B56C),letterSpacing:1.5,fontSize:11,fontWeight:FontWeight.bold)),const SizedBox(height:5),Text(account.displayName??'Membre My DTM',style:Theme.of(context).textTheme.titleLarge?.copyWith(color:Colors.white,fontWeight:FontWeight.bold)),Text(account.email??'',style:const TextStyle(color:Colors.white70)),if(account.canPublishThoughts)Padding(padding:const EdgeInsets.only(top:8),child:Text(account.thoughtsRole=='pastor'?'Pasteur · publication autorisée':'Responsable · publication autorisée',style:const TextStyle(color:Color(0xFFD6B56C),fontWeight:FontWeight.w600)))]),
+                ])),
+                if(account.canPublishThoughts) ListTile(leading:const Icon(Icons.auto_awesome),title:const Text('Publier une pensée'),subtitle:Text(account.thoughtsRole=='pastor'?'Pasteur autorisé':'Responsable autorisé'),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const ThoughtsManageScreen()))),
                 ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Modifier mon profil'), onTap: _editProfile),
+                ListTile(leading:const Icon(Icons.photo_camera_outlined),title:const Text('Changer ma photo'),onTap:_changePhoto),
+                if(account.photoUrl!=null) ListTile(leading:const Icon(Icons.delete_outline),title:const Text('Supprimer ma photo'),onTap:()async{try{await account.removePhoto();}catch(e){if(mounted)setState(()=>error='$e');}}),
                 ListTile(leading: const Icon(Icons.lock_outline), title: const Text('Changer mon mot de passe'), onTap: _changePassword),
                 ListTile(leading: const Icon(Icons.favorite_outline), title: const Text('Demander une prière'),
                   onTap: account.tenantId == null ? null : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PrayerRequestScreen(tenant: account.tenantId!)))),

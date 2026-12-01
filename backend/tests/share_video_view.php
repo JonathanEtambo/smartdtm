@@ -4,6 +4,7 @@ define('CHBP_BRAND_LOGO', '/assets/branding/smartdtm_logo.png');
 define('CHBP_ASSET_VERSION', 'test');
 
 $video = [
+    'id' => 9,
     'title' => 'Vidéo de test',
     'video_url' => 'https://live.fermekilo6.com/api/v1/media/replays/9/stream',
     'thumbnail_url' => '/assets/branding/smartdtm_logo.png',

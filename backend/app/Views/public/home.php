@@ -34,6 +34,7 @@ $siteUrl = rtrim((string)(getenv('SMARTDTM_VOD_SITE_URL') ?: 'https://live.ferme
 
 $announcements = array_values(array_filter(is_array($home['announcements'] ?? null) ? $home['announcements'] : [],
     static fn(mixed $item): bool => is_array($item) && trim((string)($item['title'] ?? '')) !== ''));
+$thoughts = is_array($home['thoughts'] ?? null) ? $home['thoughts'] : [];
 $programs = is_array($home['programs'] ?? null) ? $home['programs'] : [];
 $lives = array_values(array_filter(is_array($home['live'] ?? null) ? $home['live'] : [],
     static fn(mixed $item): bool => is_array($item) && ($item['broadcast_type'] ?? '') === 'live' && empty($item['stale'])));
@@ -93,9 +94,10 @@ $socialLinks = [
         <a href="#accueil">Accueil</a><a href="#eglise">Notre église</a><a href="#horaires">Cultes</a>
         <a href="#programmes">Programmes</a>
         <?php if ($announcements): ?><a href="#annonces">Annonces</a><?php endif; ?>
+        <?php if ($thoughts): ?><a href="#pensees">Pensées</a><?php endif; ?>
         <?php if ($lives || $upcomingLives): ?><a href="#directs">Direct</a><?php endif; ?>
         <?php if ($replays || $playlists): ?><a href="#videos">Médias</a><?php endif; ?>
-        <a href="#contact">Contact</a><a class="nav-smartdtm" href="#smartdtm">SmartDTM <span aria-hidden="true">↗</span></a>
+        <a href="#contact">Contact</a><a href="/my-dtm">My DTM</a><a class="nav-smartdtm" href="#smartdtm">SmartDTM <span aria-hidden="true">↗</span></a>
     </nav>
 </header>
 <main id="contenu">
@@ -103,8 +105,8 @@ $socialLinks = [
         <div class="hero-glow" aria-hidden="true"></div>
         <div class="hero-inner">
             <div class="hero-copy" data-reveal>
-                <p class="eyebrow">DTM · DIVINE EXPERIENCE</p>
-                <h1 id="hero-title">Un lieu pour <em>prier,</em><br>grandir et partager.</h1>
+                <p class="eyebrow hero-welcome">Bienvenue à l'église DTM</p>
+                <h1 id="hero-title">Un lieu pour <em>prier,</em> <br>grandir et partager.</h1>
                 <p class="hero-church"><?=$h($church)?></p>
                 <p class="hero-lead"><?=$description !== '' ? $h($description) : 'Découvrez les cultes, les programmes et les moments partagés par notre communauté.'?></p>
                 <div class="hero-actions"><a class="button button-gold" href="#eglise">Découvrir notre église <span aria-hidden="true">↗</span></a><a class="button button-ghost" href="#programmes">Nos programmes</a></div>
@@ -119,6 +121,9 @@ $socialLinks = [
         </div>
         <div class="hero-foot"><span><?=$h($church)?> · SMARTDTM</span><a href="#smartdtm">Votre église, partout avec vous <span aria-hidden="true">↗</span></a></div>
     </section>
+
+    <?php if($thoughts):?><section id="pensees" class="section thoughts-section" aria-labelledby="thoughts-title"><div class="section-heading"><div><p class="eyebrow">Paroles à partager</p><h2 id="thoughts-title">Pensées du jour et de la semaine</h2></div></div><div class="thoughts-grid">
+    <?php foreach($thoughts as $thought): $thoughtImage=(string)($thought['image_url']??'');$thoughtImage=preg_match('#^/uploads/thoughts/[1-9][0-9]*/[a-f0-9]{40}\.(png|jpg|webp)$#D',$thoughtImage)?$thoughtImage:null;$authorPhoto=$safeImage($thought['author_photo_url']??null);?><article class="thought-card" style="<?=$thoughtImage?'--thought-image:url(\''.$h($thoughtImage).'\')':''?>"><div class="thought-card-content"><span class="thought-kind"><?=$thought['content_type']==='thought_day'?'Pensée du jour':'Pensée de la semaine'?></span><?php if(trim((string)$thought['title'])!=='Pensée'):?><h3><?=$h($thought['title'])?></h3><?php endif;?><p class="thought-text"><?=$h($thought['description'])?></p><?php if($thought['scripture_reference']):?><p class="thought-scripture"><?=$h($thought['scripture_reference'])?></p><?php endif;?><footer class="thought-author"><?php if($authorPhoto):?><img src="<?=$h($authorPhoto)?>" width="44" height="44" alt=""><?php else:?><span class="thought-avatar" aria-hidden="true">DTM</span><?php endif;?><span><strong><?=$h($thought['author_name'])?></strong><small><?=date('d/m/Y',strtotime((string)$thought['starts_at']))?> — <?=date('d/m/Y',strtotime((string)$thought['ends_at']))?></small></span></footer></div></article><?php endforeach;?></div></section><?php endif; ?>
 
     <?php if (empty($home['configured'])): ?><div class="site-notice" role="status"><strong>Configuration de l'église requise.</strong> Le contexte SmartDTM doit être configuré sur le serveur.</div><?php endif; ?>
     <?php if (!empty($home['errors'])): ?><div class="site-notice" role="alert">Certains contenus sont momentanément indisponibles : <?=$h(implode(', ', $home['errors']))?>.</div><?php endif; ?>
@@ -168,7 +173,7 @@ $socialLinks = [
     </section><?php endif; ?>
 
     <?php if ($replays || $playlists): ?><section id="videos" class="section media-section" aria-labelledby="media-title"><div class="section-heading" data-reveal><div><p class="eyebrow">SmartDTM · médias</p><h2 id="media-title">Revivez nos <em>moments forts.</em></h2></div><p>Vidéos originales publiées par l’église et playlists disponibles.</p></div>
-        <?php if ($replays): ?><div class="media-grid"><?php foreach ($replays as $video): ?><?php $cover = $safeImage($video['thumbnail_url'] ?? $video['thumbnail'] ?? null); $videoLink = $safeAction($video['share_url'] ?? null) ?? '/videos/' . (int)$video['id']; ?><article class="media-card" data-reveal><a class="media-cover" href="<?=$h($videoLink)?>" aria-label="Ouvrir <?=$h($video['title'] ?? 'la vidéo')?> dans SmartDTM"><?php if ($cover): ?><img src="<?=$h($cover)?>" alt="" loading="lazy"><?php endif; ?><span class="media-play" aria-hidden="true">▶</span></a><div class="media-content"><p class="media-meta"><?=!empty($video['published_at']) ? $h(substr((string)$video['published_at'], 0, 10)) : 'Vidéo publiée'?></p><h3><?=$h($video['title'] ?? 'Vidéo')?></h3><a class="text-link" href="<?=$h($videoLink)?>">Voir la vidéo <span aria-hidden="true">↗</span></a></div></article><?php endforeach; ?></div><?php endif; ?>
+        <?php if ($replays): ?><div class="media-grid"><?php foreach ($replays as $video): ?><?php $cover = $safeImage($video['thumbnail_url'] ?? $video['thumbnail'] ?? null); $videoLink = $safeAction($video['share_url'] ?? null) ?? '/videos/' . (int)$video['id']; ?><article class="media-card" data-reveal><a class="media-cover" href="<?=$h($videoLink)?>" aria-label="Ouvrir <?=$h($video['title'] ?? 'la vidéo')?> dans SmartDTM"><?php if ($cover): ?><img src="<?=$h($cover)?>" alt="" loading="lazy"><?php endif; ?><span class="media-play" aria-hidden="true">▶</span></a><div class="media-content"><p class="media-meta"><?=!empty($video['published_at']) ? $h(substr((string)$video['published_at'], 0, 10)) : 'Vidéo publiée'?></p><p class="media-meta"><?=(int)($video['view_count']??0)?> vues sur SmartDTM</p><h3><?=$h($video['title'] ?? 'Vidéo')?></h3><a class="text-link" href="<?=$h($videoLink)?>">Voir la vidéo <span aria-hidden="true">↗</span></a></div></article><?php endforeach; ?></div><?php endif; ?>
         <?php if ($playlists): ?><div class="playlist-block"><h3>Playlists à découvrir</h3><div class="playlist-grid"><?php foreach ($playlists as $playlist): ?><?php $cover = $safeImage($playlist['thumbnail'] ?? null); ?><a class="playlist-card" href="/playlists/<?=(int)$playlist['id']?>"><span class="playlist-cover"><?php if ($cover): ?><img src="<?=$h($cover)?>" alt="" loading="lazy"><?php else: ?><img src="<?=$h($brandLogo)?>" alt="" loading="lazy"><?php endif; ?></span><span class="playlist-copy"><strong><?=$h($playlist['title'] ?? 'Playlist')?></strong><small><?=(int)$playlist['video_count']?> vidéo(s) disponible(s)</small></span><span aria-hidden="true">↗</span></a><?php endforeach; ?></div></div><?php endif; ?>
     </section><?php endif; ?>
 

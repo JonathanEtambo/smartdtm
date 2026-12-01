@@ -7,6 +7,8 @@ import '../../home/presentation/screens.dart' show ReplaysScreen;
 import '../../replays/presentation/hosted_home_preview.dart';
 import '../../replays/presentation/replay_providers.dart';
 import '../../replays/presentation/vod_playlists.dart';
+import '../../replays/presentation/thoughts_screen.dart';
+import '../../replays/presentation/my_dtm_screen.dart';
 import '../data/youtube_repository.dart';
 import 'youtube_player_screen.dart';
 import 'smartdtm_welcome_panel.dart';
@@ -406,6 +408,57 @@ class _YoutubeCatalogState extends ConsumerState<YoutubeCatalogScreen>
         ),
   );
 
+  Widget _myDtmHighlight(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 620;
+    return Container(
+      padding: EdgeInsets.all(compact ? 22 : 30),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF09203F), Color(0xFF1B486D)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Flex(
+        direction: compact ? Axis.vertical : Axis.horizontal,
+        crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          if (compact) Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('VOTRE ESPACE PERSONNEL', style: TextStyle(color: Color(0xFFE5BB75), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+                const SizedBox(height: 10),
+                Text('My DTM', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                const Text('Découvrez les pensées de votre église, partagez une demande de prière et retrouvez votre profil.', style: TextStyle(color: Color(0xFFD5E3F1), height: 1.5)),
+              ],
+            ) else Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('VOTRE ESPACE PERSONNEL', style: TextStyle(color: Color(0xFFE5BB75), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+                const SizedBox(height: 10),
+                Text('My DTM', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                const Text('Découvrez les pensées de votre église, partagez une demande de prière et retrouvez votre profil.', style: TextStyle(color: Color(0xFFD5E3F1), height: 1.5)),
+              ],
+            ),
+          ),
+          if (compact) const SizedBox(height: 20) else const SizedBox(width: 24),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE5BB75), foregroundColor: const Color(0xFF09203F)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyDtmScreen())),
+            icon: const Icon(Icons.person_outline),
+            label: const Text('Ouvrir My DTM'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _liveHeader(BuildContext context) {
     final count = _items.where(_confirmedLive).length;
     return Container(
@@ -554,6 +607,11 @@ class _YoutubeCatalogState extends ConsumerState<YoutubeCatalogScreen>
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Color(0xFFD0DDEA), height: 1.4),
             ),
+            if (live) Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('${item['smartdtm_view_count'] ?? 0} vues du direct sur SmartDTM',
+                style: const TextStyle(color: Color(0xFFB8CBE1), fontSize: 12)),
+            ),
             const SizedBox(height: 16),
             Text(
               live ? 'Regarder maintenant  →' : 'Voir les détails  →',
@@ -696,6 +754,10 @@ class _YoutubeCatalogState extends ConsumerState<YoutubeCatalogScreen>
                     ),
                   if (widget.section == YoutubeSection.home) ...[
                     _homeHighlights(),
+                    const SizedBox(height: 20),
+                    _myDtmHighlight(context),
+                    const SizedBox(height: 20),
+                    ThoughtsHomeSection(refresh: _generation),
                   ],
                   if (widget.section == YoutubeSection.replays) ...[
                     const SizedBox(height: 12),

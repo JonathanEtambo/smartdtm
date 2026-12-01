@@ -16,12 +16,14 @@ use Chbp\Services\StreamCheckService;
 use Chbp\Services\UploadService;
 use Chbp\Services\LiveCaptionService;
 use Chbp\Services\LiveViewerService;
+use Chbp\Services\MediaViewService;
 use Chbp\Services\ShareLinkService;
 use Chbp\Support\Response;
 use Chbp\Support\ApiLanguage;
 use Chbp\Support\RateLimiter;
 use Chbp\Controllers\ClientFeaturesController;
 use Chbp\Controllers\MemberMediaController;
+use Chbp\Controllers\ThoughtsController;
 use Chbp\Controllers\Admin\VodPlaylistController;
 use Chbp\Repositories\VodPlaylistRepository;
 
@@ -63,7 +65,18 @@ $fixedTenant=(int)($config['church_tenant_id']??0);
 $tenant=$fixedTenant>0?$fixedTenant:max(1,(int)($_SESSION['user']['tenant_id']??1));
 if($fixedTenant>0&&str_starts_with($path,'/admin')&&isset($_SESSION['user']['tenant_id'])&&(int)$_SESSION['user']['tenant_id']!==$fixedTenant)Response::view('errors/403',[],403);
 if($fixedTenant<1&&((str_starts_with($path,'/api/v1')&&$path!=='/api/v1/health')||str_starts_with($path,'/api/youtube')))Response::error('CHURCH_NOT_CONFIGURED','Le contexte SmartDTM doit être configuré.',503);
+if($path==='/api/v1/media/views'&&$method==='POST'){
+    header('Cache-Control: no-store, private');
+    if((int)($_SERVER['CONTENT_LENGTH']??0)>512)Response::error('VALIDATION_ERROR','Événement de lecture invalide.',422);
+    if(!RateLimiter::allow('media-view:'.$tenant.':'.($_SERVER['REMOTE_ADDR']??'unknown'),600,3600,dirname(__DIR__).'/storage/cache/rate-limit'))Response::error('RATE_LIMITED','Trop de lectures enregistrées.',429);
+    $payload=json_decode(file_get_contents('php://input',false,null,0,513)?:'',true);
+    if(!is_array($payload))Response::error('VALIDATION_ERROR','Événement de lecture invalide.',422);
+    try{$count=(new MediaViewService($db))->record($tenant,(string)($payload['kind']??''),(int)($payload['id']??0),(string)($payload['event_id']??''));Response::json(['view_count'=>$count]);}
+    catch(InvalidArgumentException){Response::error('VALIDATION_ERROR','Événement de lecture invalide.',422);}
+    catch(OutOfBoundsException){Response::error('RESOURCE_NOT_FOUND','Vidéo indisponible.',404);}
+}
 if(preg_match('#^/api/v1/member/(register|login|logout|me|profile|password)$#D',$path,$m))(new MemberMediaController($db,$config))->account($m[1],$method,$tenant);
+if($path==='/api/v1/thoughts'||preg_match('#^/api/v1/member/(thoughts(?:/image|/[1-9][0-9]*)?|profile/photo)$#D',$path))(new ThoughtsController($db,$config))->handle($path,$method,$tenant);
 if(preg_match('#^/api/v1/media/replays/(\d+)/guest-access$#D',$path,$m))(new MemberMediaController($db,$config))->guestAccess($tenant,(int)$m[1],$method);
 if(preg_match('#^/api/v1/media/replays/(\d+)/(stream|download)$#D',$path,$m)&&in_array($method,['GET','HEAD'],true))(new MemberMediaController($db,$config))->media($tenant,(int)$m[1],$m[2]==='download');
 if(preg_match('#^/admin/media/replays/(\d+)$#D',$path,$m)&&in_array($method,['GET','HEAD'],true))(new MemberMediaController($db,$config))->media($tenant,(int)$m[1],false,true);
@@ -147,11 +160,12 @@ if(str_starts_with($path,'/api/v1')){header('Cache-Control: public, max-age=60, 
 header('Cache-Control: no-store, private');
 if($path==='/'&&$method==='GET'){
     $churchId=(int)($config['church_tenant_id']??0);
-    $home=['configured'=>$churchId>0,'church'=>[],'contact'=>[],'announcements'=>[],'programs'=>[],'live'=>[],'upcoming_live'=>[],'replays'=>[],'playlists'=>[],'errors'=>[]];
+    $home=['configured'=>$churchId>0,'church'=>[],'contact'=>[],'announcements'=>[],'thoughts'=>[],'programs'=>[],'live'=>[],'upcoming_live'=>[],'replays'=>[],'playlists'=>[],'errors'=>[]];
     if($churchId>0){
         try{$s=$db->prepare('SELECT id,name FROM tenants WHERE id=:id LIMIT 1');$s->execute(['id'=>$churchId]);$home['church']=$s->fetch()?:[];}catch(Throwable $e){error_log('request_id='.$requestId.' home church '.get_debug_type($e));}
         try{$home['contact']=(new \Chbp\Repositories\ClientFeaturesRepository($db))->contact($churchId);}catch(Throwable $e){error_log('request_id='.$requestId.' home contact '.get_debug_type($e));}
         try{$home['announcements']=(new \Chbp\Repositories\ClientFeaturesRepository($db))->announcements($churchId);}catch(Throwable $e){error_log('request_id='.$requestId.' home announcements '.get_debug_type($e));}
+        try{$home['thoughts']=(new \Chbp\Services\ThoughtsService($db))->active($churchId);}catch(Throwable $e){error_log('request_id='.$requestId.' home thoughts '.get_debug_type($e));}
         try{$home['programs']=(new ContentRepository($db,$config['languages'],$config['default_language']))->programs($churchId,['per_page'=>6,'upcoming'=>1]);}catch(Throwable $e){error_log('request_id='.$requestId.' home programs '.get_debug_type($e));$home['errors'][]='programmes';}
         try{$youtube=new \Chbp\Repositories\YouTubeRepository($db);$home['live']=$youtube->catalog($churchId,['type'=>'live','per_page'=>3])['items'];$home['upcoming_live']=$youtube->catalog($churchId,['type'=>'upcoming','per_page'=>6])['items'];}catch(Throwable $e){error_log('request_id='.$requestId.' home youtube '.get_debug_type($e));$home['errors'][]='directs';}
         try{$home['replays']=(new ContentRepository($db,$config['languages'],$config['default_language']))->replays($churchId,['per_page'=>6]);}catch(Throwable $e){error_log('request_id='.$requestId.' home replays '.get_debug_type($e));$home['errors'][]='vidéos';}
@@ -190,6 +204,7 @@ if($method==='GET'&&preg_match('#^/playlists/(\d+)$#D',$path,$m)){
     Response::view('public/playlist',compact('playlist','videos'));
 }
 if($method==='GET'&&preg_match('#^/channels/([a-z0-9-]+)$#',$path,$m)){$service=new ChannelStreamingService($db,$config['streaming']);$channel=$service->publicFind($tenant,$m[1]);if(!$channel)Response::view('errors/404',[],404);$programs=$service->channelPrograms($tenant,$m[1],true);$replays=$config['vod']['secure_media']?[]:$service->channelReplays($tenant,$m[1]);Response::view('public/channels/show',compact('channel','programs','replays'));}
+if($path==='/my-dtm'&&$method==='GET'){header('Cache-Control: no-store, private');Response::view('public/my_dtm',['configured'=>$fixedTenant>0]);}
 if(!str_starts_with($path,'/admin'))Response::view('errors/404',[],404);
 if($path==='/admin/login'&&$method==='GET')Response::view('auth/login',['csrf'=>Csrf::token()]);
 if($path==='/admin/login'&&$method==='POST'){Csrf::enforce();$auth=new AuthService($db);if($auth->attempt($_POST['email']??'',$_POST['password']??'',$_SERVER['REMOTE_ADDR']??'')){header('Location: /admin');exit;}Response::view('auth/login',['csrf'=>Csrf::token(),'error'=>'Identifiants invalides ou compte temporairement verrouillé.'],422);}
@@ -223,5 +238,5 @@ if(preg_match('#^/admin/(channels|programs|replays|news|categories|users)/create
 if(preg_match('#^/admin/(channels|programs|replays|news|categories|users)/(\d+)$#',$path,$m)){if($method==='GET')$crud->show($m[1],(int)$m[2]);if($method==='POST')$crud->update($m[1],(int)$m[2]);}
 if(preg_match('#^/admin/(channels|programs|replays|news|categories|users)/(\d+)/edit$#',$path,$m)&&$method==='GET')$crud->edit($m[1],(int)$m[2]);
 if(preg_match('#^/admin/(channels|programs|replays|news|categories|users)/(\d+)/(archive|restore)$#',$path,$m)&&$method==='POST')$crud->archive($m[1],(int)$m[2],$m[3]==='restore');
-if($path==='/admin'){$tid=Permission::tenantId();$repo=new ContentRepository($db);$channels=$repo->channels($tid);$live=$channels?($repo->live($tid,(int)$channels[0]['id'])):null;$stats=(new AdminRepository($db))->dashboard($tid);Response::view('admin/dashboard',['channels'=>$channels,'live'=>$live,'stats'=>$stats,'csrf'=>Csrf::token(),'user'=>$_SESSION['user']]);}
+if($path==='/admin'){$tid=Permission::tenantId();$stats=(new AdminRepository($db))->dashboard($tid);Response::view('admin/dashboard',['stats'=>$stats]);}
 Response::view('errors/404',[],404);

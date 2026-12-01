@@ -19,6 +19,18 @@ final class MemberAuthService {
         return $this->issue((int)$this->db->lastInsertId(),$tenant);
     }
 
+    /** Creates a My DTM account from the tenant administration without issuing an admin-visible member token. */
+    public function createByAdmin(int $tenant,string $email,string $password,string $displayName,string $thoughtsRole='member',bool $canPublish=false):int {
+        $email=$this->email($email);$displayName=$this->displayName($displayName);
+        if(strlen($password)<12||strlen($password)>512)throw new \InvalidArgumentException('PASSWORD_INVALID');
+        if(!in_array($thoughtsRole,['member','pastor','leader'],true))throw new \InvalidArgumentException('ROLE_INVALID');
+        $hash=password_hash($password,PASSWORD_DEFAULT);if($hash===false)throw new \RuntimeException('PASSWORD_HASH_FAILED');
+        $s=$this->db->prepare('INSERT INTO smartdtm_members(tenant_id,email,display_name,password_hash,status,thoughts_role,thoughts_publish_enabled) VALUES(:tenant,:email,:name,:hash,"active",:role,:enabled)');
+        try{$s->execute(['tenant'=>$tenant,'email'=>$email,'name'=>$displayName,'hash'=>$hash,'role'=>$thoughtsRole,'enabled'=>$thoughtsRole==='member'?0:(int)$canPublish]);}
+        catch(\PDOException $e){if((int)($e->errorInfo[1]??0)===1062)throw new \DomainException('EMAIL_ALREADY_REGISTERED');throw $e;}
+        return (int)$this->db->lastInsertId();
+    }
+
     public function login(int $tenant,string $email,string $password):array {
         $email=$this->email($email);
         $s=$this->db->prepare('SELECT id,password_hash,status FROM smartdtm_members WHERE tenant_id=:tenant AND email=:email LIMIT 1');

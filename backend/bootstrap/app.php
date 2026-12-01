@@ -26,7 +26,7 @@ if (is_file($envFile)) {
 $config = require dirname(__DIR__) . '/config/config.php';
 date_default_timezone_set($config['timezone']);
 defined('CHBP_BRAND_LOGO') || define('CHBP_BRAND_LOGO', '/assets/branding/smartdtm_logo_2026.png');
-defined('CHBP_ASSET_VERSION') || define('CHBP_ASSET_VERSION', '20261201-2');
+defined('CHBP_ASSET_VERSION') || define('CHBP_ASSET_VERSION', '20261202-1');
 
 if (PHP_SAPI !== 'cli' && \Chbp\Support\SessionScope::needsSession((string)($_SERVER['REQUEST_URI']??'/'))) {
     session_name($config['session']['name']);

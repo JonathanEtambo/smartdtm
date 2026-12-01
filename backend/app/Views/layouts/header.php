@@ -13,6 +13,7 @@ $menu = [
     ['Vidéos', '/admin/replays', 'replays.manage', 'Contenus'],
     ['Playlists vidéo', '/admin/vod-playlists', 'replays.manage', 'Contenus'],
     ['Annonces', '/admin/client/announcements', 'client.content', 'Contenus'],
+    ['Membres My DTM', '/admin/client/thought-auth', 'client.private', 'Communauté'],
     ['Directs', '/admin/youtube', 'channels.manage', 'Diffusions'],
     ['Programmations', '/admin/programs', 'programs.manage', 'Diffusions'],
     ['Demandes de prière', '/admin/client/prayers', 'client.private', 'Communauté'],

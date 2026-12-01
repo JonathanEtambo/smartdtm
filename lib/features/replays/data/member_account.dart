@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:file_selector/file_selector.dart';
 import '../../../../core/config/environment.dart';
 
 final memberAccountProvider = Provider<MemberAccount>((ref) {
@@ -36,6 +37,9 @@ class MemberAccount extends ChangeNotifier {
   String? _memberId;
   String? _email;
   String? _displayName;
+  String? _photoUrl;
+  bool _canPublishThoughts = false;
+  String? _thoughtsRole;
   int? _tenantId;
   DateTime? _expires;
   bool _loading = false;
@@ -44,6 +48,9 @@ class MemberAccount extends ChangeNotifier {
   String? get memberId => token == null ? null : _memberId;
   String? get email => token == null ? null : _email;
   String? get displayName => token == null ? null : _displayName;
+  String? get photoUrl => token == null ? null : _photoUrl;
+  bool get canPublishThoughts => token != null && _canPublishThoughts;
+  String? get thoughtsRole => token == null ? null : _thoughtsRole;
   int? get tenantId => token == null ? null : _tenantId;
   String? get offlineMemberId => _memberId;
   int? get offlineTenantId => _tenantId;
@@ -61,10 +68,11 @@ class MemberAccount extends ChangeNotifier {
         _storage.read(key: 'smartdtm.member.tenant'),
         _storage.read(key: 'smartdtm.member.email'),
         _storage.read(key: 'smartdtm.member.name'),
+        _storage.read(key: 'smartdtm.member.photo'),
       ]);
       _token = values[0];_memberId = values[1];_expires = DateTime.tryParse(values[2] ?? '');
       _tenantId = int.tryParse(values[3] ?? '');
-      _email = values[4]; _displayName = values[5];
+      _email = values[4]; _displayName = values[5]; _photoUrl=values[6];
       if (_tenantId == null || _tenantId! < 1) { _token = null; _memberId = null; _tenantId = null; }
       if (token != null) {
         try { await refreshProfile(); } catch (_) { /* Keep local downloads available offline. */ }
@@ -133,7 +141,7 @@ class MemberAccount extends ChangeNotifier {
         throw const MemberAccountFailure('Session My DTM invalide. Le compte a peut-être été créé ; essayez « Se connecter ».');
       }
       _token = issued;_memberId = '$id';_tenantId = tenant;_expires = expires.toUtc();
-      _email = email.trim(); _displayName = register ? displayName?.trim() : null;
+      _email = email.trim(); _displayName = register ? displayName?.trim() : null; _photoUrl=null; _canPublishThoughts=false; _thoughtsRole=null;
       try {
         await _storage.write(key: 'smartdtm.member.token', value: issued);
         await _storage.write(key: 'smartdtm.member.id', value: _memberId);
@@ -169,15 +177,38 @@ class MemberAccount extends ChangeNotifier {
     final data = (jsonDecode(response.body) as Map<String, dynamic>)['data'] as Map<String, dynamic>;
     _email = data['email'] as String?;
     _displayName = data['display_name'] as String?;
+    final photo=data['photo_url'];
+    _photoUrl=photo is String && RegExp(r'^/uploads/members/[1-9][0-9]*/[a-f0-9]{40}\.(png|jpg|webp)$').hasMatch(photo) ? Uri.parse(_apiBaseUrl).origin+photo : null;
+    _canPublishThoughts=data['can_publish_thoughts']==true;
+    _thoughtsRole=data['thoughts_role'] as String?;
     try {
       await _storage.write(key: 'smartdtm.member.email', value: _email);
       await _storage.write(key: 'smartdtm.member.name', value: _displayName);
+      await _storage.write(key: 'smartdtm.member.photo', value: _photoUrl);
     } catch (_) { /* Profile is still available in memory. */ }
     notifyListeners();
   }
 
   Future<void> updateProfile(String name) async {
     await _postAuthenticated('profile', {'display_name': name.trim()});
+    await refreshProfile();
+  }
+  Future<void> updatePhoto(XFile file) async {
+    final bearer=token;
+    if(bearer==null) throw const MemberAccountFailure('Connexion requise.');
+    final bytes=await file.readAsBytes();
+    if(bytes.isEmpty || bytes.length>5*1024*1024) throw const MemberAccountFailure('Photo invalide (5 Mo maximum).');
+    final request=http.MultipartRequest('POST',Uri.parse('$_apiBaseUrl/member/profile/photo'))
+      ..headers['Authorization']='Bearer $bearer'
+      ..files.add(http.MultipartFile.fromBytes('image',bytes,filename:file.name));
+    final response=await http.Response.fromStream(await _client.send(request).timeout(const Duration(seconds: 30)));
+    if(response.statusCode!=201) throw MemberAccountFailure('Photo refusée (HTTP ${response.statusCode}).');
+    await refreshProfile();
+  }
+  Future<void> removePhoto() async {
+    final bearer=token;if(bearer==null) throw const MemberAccountFailure('Connexion requise.');
+    final response=await _client.delete(Uri.parse('$_apiBaseUrl/member/profile/photo'),headers:{'Authorization':'Bearer $bearer'}).timeout(const Duration(seconds: 20));
+    if(response.statusCode!=200) throw MemberAccountFailure('Suppression refusée (HTTP ${response.statusCode}).');
     await refreshProfile();
   }
   Future<void> changePassword(String oldPassword, String newPassword) async {
@@ -194,13 +225,14 @@ class MemberAccount extends ChangeNotifier {
 
   Future<void> signOut() async {
     final bearer = token;
-    _token = null;_memberId = null;_tenantId = null;_expires = null;_email = null;_displayName = null;notifyListeners();
+    _token = null;_memberId = null;_tenantId = null;_expires = null;_email = null;_displayName = null;_photoUrl=null;_canPublishThoughts=false;_thoughtsRole=null;notifyListeners();
     await _storage.delete(key: 'smartdtm.member.token');
     await _storage.delete(key: 'smartdtm.member.id');
     await _storage.delete(key: 'smartdtm.member.expires');
     await _storage.delete(key: 'smartdtm.member.tenant');
     await _storage.delete(key: 'smartdtm.member.email');
     await _storage.delete(key: 'smartdtm.member.name');
+    await _storage.delete(key: 'smartdtm.member.photo');
     if (bearer != null) {
       try { await _client.post(Uri.parse('$_apiBaseUrl/member/logout'), headers: {'Authorization': 'Bearer $bearer'}).timeout(const Duration(seconds: 5)); } catch (_) {}
     }

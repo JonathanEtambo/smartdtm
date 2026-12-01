@@ -47,7 +47,7 @@ final class UploadService {
         $received=filesize($tmp);
         if($received===false||$received!==$size)throw new \RuntimeException('UPLOAD_INTEGRITY_FAILED');
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($tmp);if(!is_string($mime)||!isset($types[$mime]))throw new \InvalidArgumentException('UPLOAD_TYPE_INVALID');
-        $original=(string)($file['name']??'');$extension=strtolower(pathinfo($original,PATHINFO_EXTENSION));if($extension!==$types[$mime]||substr_count($original,'.')>1)throw new \InvalidArgumentException('UPLOAD_EXTENSION_INVALID');
+        $original=(string)($file['name']??'');$extension=strtolower(pathinfo($original,PATHINFO_EXTENSION));if(($extension!==$types[$mime]&&!($mime==='image/jpeg'&&$extension==='jpeg'&&$types[$mime]==='jpg'))||substr_count($original,'.')>1)throw new \InvalidArgumentException('UPLOAD_EXTENSION_INVALID');
         $parts=[(string)$tenantId];if($suffix!=='')$parts=array_merge($parts,explode(DIRECTORY_SEPARATOR,$suffix));
         try{$dir=VideoStoragePaths::ensureDirectory($root,$parts,$directoryMode);}
         catch(\ErrorException $e){throw new \RuntimeException('UPLOAD_DIRECTORY_CREATE_FAILED',0,$e);}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/member_account.dart';
 import '../data/guest_media_access.dart';
@@ -64,7 +65,8 @@ class _MemberSignInCardState extends ConsumerState<MemberSignInCard> {
   final password = TextEditingController();
   final name = TextEditingController();
   final confirmation = TextEditingController();
-  bool register = false;
+  XFile? profilePhoto;
+  bool register = false, showPassword = false;
   String? error;
 
   @override
@@ -88,6 +90,10 @@ class _MemberSignInCardState extends ConsumerState<MemberSignInCard> {
     try {
       await ref.read(memberAccountProvider).signIn(email.text, password.text,
         register: register, displayName: name.text);
+      if(register&&profilePhoto!=null){
+        try{await ref.read(memberAccountProvider).updatePhoto(profilePhoto!);}
+        catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Compte créé. Vous pourrez ajouter votre photo depuis le profil.')));}
+      }
       if (mounted) setState(() => error = null);
       if (mounted) widget.onAuthenticated?.call();
     } on MemberAccountFailure catch (failure) {
@@ -101,29 +107,32 @@ class _MemberSignInCardState extends ConsumerState<MemberSignInCard> {
   Widget build(BuildContext context) {
     final account = ref.read(memberAccountProvider);
     return ListenableBuilder(listenable: account, builder: (context, _) =>
-      Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+      Card(clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(24)),child: Padding(padding: const EdgeInsets.all(24), child: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(register ? 'Créer un compte fidèle' : 'Connexion fidèle',
-            style: Theme.of(context).textTheme.titleLarge),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.bold)),
+          const SizedBox(height:4),Text(register?'Un espace personnel pour prier et partager avec votre église.':'Retrouvez votre espace My DTM.',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           if (register) TextField(controller: name, textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(labelText: 'Nom d’affichage')),
           if (register) const SizedBox(height: 8),
+          if(register) OutlinedButton.icon(onPressed:account.loading?null:()async{const group=XTypeGroup(label:'Photos',extensions:['jpg','jpeg','png','webp']);final file=await openFile(acceptedTypeGroups:[group]);if(file!=null&&mounted)setState(()=>profilePhoto=file);},icon:const Icon(Icons.photo_camera_outlined),label:Text(profilePhoto?.name??'Photo de profil (facultative)')),
+          if (register) const SizedBox(height: 8),
           TextField(controller: email, keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'E-mail')),
           const SizedBox(height: 8),
-          TextField(controller: password, obscureText: true,
+          TextField(controller: password, obscureText: !showPassword,
             autofillHints: [register ? AutofillHints.newPassword : AutofillHints.password],
-            decoration: const InputDecoration(labelText: 'Mot de passe (12 caractères minimum)')),
+            decoration: InputDecoration(labelText: 'Mot de passe (12 caractères minimum)',suffixIcon:IconButton(onPressed:()=>setState(()=>showPassword=!showPassword),icon:Icon(showPassword?Icons.visibility_off:Icons.visibility)))),
           if (register) const SizedBox(height: 8),
-          if (register) TextField(controller: confirmation, obscureText: true,
+          if (register) TextField(controller: confirmation, obscureText: !showPassword,
             decoration: const InputDecoration(labelText: 'Confirmer le mot de passe')),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!,
             style: TextStyle(color: Theme.of(context).colorScheme.error))),
           const SizedBox(height: 12),
           FilledButton(onPressed: account.loading ? null : submit,
-            child: Text(register ? 'Créer mon compte' : 'Se connecter')),
+            child: account.loading?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):Text(register ? 'Créer mon compte' : 'Se connecter')),
           TextButton(onPressed: account.loading ? null : () => setState(() { register = !register; error = null; }),
             child: Text(register ? 'J’ai déjà un compte' : 'Créer un compte')),
         ],
