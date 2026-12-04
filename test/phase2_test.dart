@@ -61,7 +61,7 @@ void main() {
         'source_type': 'SMARTDTM_HOSTED_REPLAY',
         'tenant_id': 1,
         'video_type': 'mp4',
-        'video_url': 'https://live.fermekilo6.com/uploads/replays/1/original.mp4',
+        'video_url': 'https://eglisedtm.org/uploads/replays/1/original.mp4',
       };
       final client = ApiClient(
         const ApiConfig(baseUrl: 'https://api.example.com'),
@@ -122,7 +122,7 @@ void main() {
     );
     expect(
       ApiConfig.forEnvironment(AppEnvironment.production).baseUrl,
-      isEmpty,
+      'https://eglisedtm.org/api/v1',
     );
   });
 }

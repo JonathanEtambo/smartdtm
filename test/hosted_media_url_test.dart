@@ -33,7 +33,7 @@ void main() {
       expect(HostedMediaUrl.isReplay(row), isTrue);
       expect(
         ReplayDto(row).toDomain().videoUrl,
-        'https://live.fermekilo6.com/uploads/replays/1/2026/11/$file',
+        'https://eglisedtm.org/uploads/replays/1/2026/11/$file',
       );
     }
   });
@@ -44,6 +44,13 @@ void main() {
   });
 
   test('rejects foreign origins and another tenant path', () {
+    expect(
+      HostedMediaUrl.isReplay({
+        ...base,
+        'video_url': 'https://live.fermekilo6.com/uploads/replays/1/old.mp4',
+      }),
+      isFalse,
+    );
     expect(
       HostedMediaUrl.isReplay({
         ...base,
@@ -61,7 +68,7 @@ void main() {
     expect(
       HostedMediaUrl.isReplay({
         ...base,
-        'video_url': 'https://live.fermekilo6.com.evil.test/a.mp4',
+        'video_url': 'https://eglisedtm.org.evil.test/a.mp4',
       }),
       isFalse,
     );
@@ -76,7 +83,7 @@ void main() {
     expect(HostedMediaUrl.isReplay(row), isTrue);
     expect(
       ReplayDto(row).toDomain().thumbnailUrl,
-      'https://live.fermekilo6.com/uploads/replays/thumbnails/1/a.jpg',
+      'https://eglisedtm.org/uploads/replays/thumbnails/1/a.jpg',
     );
   });
 

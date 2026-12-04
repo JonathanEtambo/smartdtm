@@ -1,0 +1,1 @@
+document.addEventListener('DOMContentLoaded',()=>{const agent=navigator.userAgent.toLowerCase();const preferred=agent.includes('android')?'android':agent.includes('windows')?'windows':null;if(preferred){const card=document.querySelector(`.downloads-card[data-platform="${preferred}"]`);if(card)card.classList.add('recommended');}});

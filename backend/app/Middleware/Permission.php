@@ -5,7 +5,7 @@ use Chbp\Support\Response;
 
 final class Permission {
     private const GRANTS = [
-        'super_admin'=>['*'], 'tenant_admin'=>['dashboard.view','channels.manage','programs.manage','replays.manage','news.manage','categories.manage','users.manage','settings.manage','audit.view','client.content','client.private'],
+        'super_admin'=>['*'], 'tenant_admin'=>['dashboard.view','channels.manage','programs.manage','replays.manage','news.manage','categories.manage','users.manage','settings.manage','audit.view','client.content','client.private','app_releases.manage'],
         'editor'=>['dashboard.view','replays.manage','news.manage','translations.manage','client.content'],
         'scheduler'=>['dashboard.view','programs.manage'], 'viewer'=>['dashboard.view'],
     ];

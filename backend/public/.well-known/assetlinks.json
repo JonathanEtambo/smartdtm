@@ -1,0 +1,14 @@
+[
+  {
+    "target": {
+      "sha256_cert_fingerprints": [
+        "9A:50:10:42:89:ED:C1:18:FF:53:EC:BB:F2:7A:3B:08:E7:55:0E:66:C3:F9:11:4E:2D:AF:F4:9A:53:D8:4D:9A"
+      ],
+      "package_name": "com.fraisetech.smartdtv",
+      "namespace": "android_app"
+    },
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ]
+  }
+]

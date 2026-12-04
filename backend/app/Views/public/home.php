@@ -47,6 +47,8 @@ $replays = array_values(array_filter(is_array($home['replays'] ?? null) ? $home[
     static fn(mixed $item): bool => is_array($item) && (int)($item['id'] ?? 0) > 0));
 $playlists = array_values(array_filter(is_array($home['playlists'] ?? null) ? $home['playlists'] : [],
     static fn(mixed $item): bool => is_array($item) && (int)($item['id'] ?? 0) > 0 && (int)($item['video_count'] ?? 0) > 0));
+$androidRelease = $home['app_releases']['android'] ?? null;
+$windowsRelease = $home['app_releases']['windows'] ?? null;
 
 // These recurring hours were already published in the previous template. They are not future events.
 $services = [
@@ -78,6 +80,7 @@ $socialLinks = [
     <link rel="stylesheet" href="/assets/bootstrap-5.3.9.min.css?v=<?=rawurlencode(CHBP_ASSET_VERSION)?>">
     <link rel="stylesheet" href="/assets/smartdtm-home.css?v=<?=rawurlencode(CHBP_ASSET_VERSION)?>">
     <link rel="stylesheet" href="/assets/smartdtm-landing.css?v=<?=rawurlencode(CHBP_ASSET_VERSION)?>">
+    <link rel="stylesheet" href="/assets/app-home-download.css?v=<?=rawurlencode(CHBP_ASSET_VERSION)?>">
     <script src="/assets/smartdtm-landing.js?v=<?=rawurlencode(CHBP_ASSET_VERSION)?>" defer></script>
 </head>
 <body class="landing-page">
@@ -97,7 +100,7 @@ $socialLinks = [
         <?php if ($thoughts): ?><a href="#pensees">Pensées</a><?php endif; ?>
         <?php if ($lives || $upcomingLives): ?><a href="#directs">Direct</a><?php endif; ?>
         <?php if ($replays || $playlists): ?><a href="#videos">Médias</a><?php endif; ?>
-        <a href="#contact">Contact</a><a href="/my-dtm">My DTM</a><a class="nav-smartdtm" href="#smartdtm">SmartDTM <span aria-hidden="true">↗</span></a>
+        <a href="#contact">Contact</a><a href="/my-dtm">My DTM</a><a href="/telecharger">Télécharger l'application</a><a class="nav-smartdtm" href="#smartdtm">SmartDTM <span aria-hidden="true">↗</span></a>
     </nav>
 </header>
 <main id="contenu">
@@ -177,7 +180,7 @@ $socialLinks = [
         <?php if ($playlists): ?><div class="playlist-block"><h3>Playlists à découvrir</h3><div class="playlist-grid"><?php foreach ($playlists as $playlist): ?><?php $cover = $safeImage($playlist['thumbnail'] ?? null); ?><a class="playlist-card" href="/playlists/<?=(int)$playlist['id']?>"><span class="playlist-cover"><?php if ($cover): ?><img src="<?=$h($cover)?>" alt="" loading="lazy"><?php else: ?><img src="<?=$h($brandLogo)?>" alt="" loading="lazy"><?php endif; ?></span><span class="playlist-copy"><strong><?=$h($playlist['title'] ?? 'Playlist')?></strong><small><?=(int)$playlist['video_count']?> vidéo(s) disponible(s)</small></span><span aria-hidden="true">↗</span></a><?php endforeach; ?></div></div><?php endif; ?>
     </section><?php endif; ?>
 
-    <section id="smartdtm" class="section app-section" aria-labelledby="app-title"><div class="app-copy" data-reveal><p class="eyebrow">L’application SmartDTM</p><h2 id="app-title">Votre église,<br><em>partout avec vous.</em></h2><p>Retrouvez les directs, rediffusions, playlists, la Bible, vos notes et votre espace My DTM dans l’application SmartDTM.</p><div class="feature-list"><span>Directs</span><span>Rediffusions</span><span>Playlists</span><span>Téléchargements</span><span>Bible &amp; notes</span><span>My DTM</span></div><?php if ($replays || $playlists): ?><a class="button button-gold" href="#videos">Explorer les médias <span aria-hidden="true">↗</span></a><?php else: ?><a class="button button-gold" href="#contact">Nous contacter au sujet de SmartDTM <span aria-hidden="true">↗</span></a><?php endif; ?></div><div class="app-visual" data-reveal aria-hidden="true"><div class="app-window"><div class="app-window-bar"><i></i><i></i><i></i><span>SmartDTM</span></div><div class="app-window-content"><img src="<?=$h($brandLogo)?>" alt=""><strong>SmartDTM</strong><span><?=$h($church)?></span></div></div><div class="app-phone"><div class="app-phone-top"></div><img src="<?=$h($brandLogo)?>" alt=""><strong>SmartDTM</strong><small>Votre église, partout avec vous.</small></div></div></section>
+    <section id="smartdtm" class="section app-section" aria-labelledby="app-title"><div class="app-copy" data-reveal><p class="eyebrow">L’application SmartDTM</p><h2 id="app-title">Votre église,<br><em>partout avec vous.</em></h2><p>Retrouvez les directs, rediffusions, playlists, la Bible, vos notes et votre espace My DTM dans l’application SmartDTM.</p><div class="feature-list"><span>Directs</span><span>Rediffusions</span><span>Playlists</span><span>Téléchargements</span><span>Bible &amp; notes</span><span>My DTM</span></div><div class="app-download-actions" aria-label="Télécharger l'application"><?php foreach(['android'=>['label'=>'Android','item'=>$androidRelease],'windows'=>['label'=>'Windows','item'=>$windowsRelease]] as $platform=>$release):?><div class="app-download-option"><strong><?=$h($release['label'])?></strong><?php if($release['item']):?><small>Version <?=$h($release['item']['version_name'])?></small><a href="/download/<?=$platform?>/latest" download>Télécharger <?=$h($release['label'])?> ↗</a><?php else:?><small>Version bientôt disponible</small><?php endif;?></div><?php endforeach;?></div><div class="app-download-links"><a href="/telecharger">Voir toutes les versions ↗</a><a href="#videos">Découvrir SmartDTM ↗</a></div></div><div class="app-visual" data-reveal aria-hidden="true"><div class="app-window"><div class="app-window-bar"><i></i><i></i><i></i><span>SmartDTM</span></div><div class="app-window-content"><img src="<?=$h($brandLogo)?>" alt=""><strong>SmartDTM</strong><span><?=$h($church)?></span></div></div><div class="app-phone"><div class="app-phone-top"></div><img src="<?=$h($brandLogo)?>" alt=""><strong>SmartDTM</strong><small>Votre église, partout avec vous.</small></div></div></section>
 
     <section id="contact" class="section contact-section" aria-labelledby="contact-title"><div data-reveal><p class="eyebrow">Restons proches</p><h2 id="contact-title">Une question ?<br><em>Parlons ensemble.</em></h2><p>Les coordonnées publiées par l’église sont disponibles ci-dessous.</p></div><div class="contact-panel" data-reveal><h3><?=$h($church)?></h3>
         <?php if ($address !== ''): ?><div class="contact-line"><span>Adresse</span><strong><?=$h($address)?></strong></div><?php endif; ?>
@@ -191,6 +194,6 @@ $socialLinks = [
         <?php if ($address === '' && $phone === '' && $email === '' && $website === ''): ?><p>Les coordonnées seront publiées prochainement.</p><?php endif; ?>
     </div></section>
 </main>
-<footer class="site-footer"><div><a class="footer-brand" href="#accueil"><img src="<?=$h($churchLogo)?>" alt="" width="48" height="48"><strong><?=$h($church)?></strong></a><p>DTM — Divine Experience · Propulsé par SmartDTM</p><div class="footer-social" aria-label="Réseaux sociaux de l’Église DTM"><?php foreach ($socialLinks as $social): ?><a href="<?=$h($social['url'])?>" target="_blank" rel="noopener noreferrer" aria-label="<?=$h($social['name'])?>"><img class="social-icon" src="/assets/bootstrap-social/<?=$h($social['icon'])?>.svg" width="18" height="18" alt=""></a><?php endforeach; ?></div></div><nav aria-label="Navigation de pied de page"><a href="#eglise">Notre église</a><a href="#horaires">Cultes</a><a href="#programmes">Programmes</a><a href="#contact">Contact</a></nav><div class="footer-bottom"><span>© <?=date('Y')?> <?=$h($church)?></span><a href="/admin/login">Administration</a></div></footer>
+<footer class="site-footer"><div><a class="footer-brand" href="#accueil"><img src="<?=$h($churchLogo)?>" alt="" width="48" height="48"><strong><?=$h($church)?></strong></a><p>DTM — Divine Experience · Propulsé par SmartDTM</p><div class="footer-social" aria-label="Réseaux sociaux de l’Église DTM"><?php foreach ($socialLinks as $social): ?><a href="<?=$h($social['url'])?>" target="_blank" rel="noopener noreferrer" aria-label="<?=$h($social['name'])?>"><img class="social-icon" src="/assets/bootstrap-social/<?=$h($social['icon'])?>.svg" width="18" height="18" alt=""></a><?php endforeach; ?></div></div><nav aria-label="Navigation de pied de page"><a href="#eglise">Notre église</a><a href="#horaires">Cultes</a><a href="#programmes">Programmes</a><a href="/telecharger">Télécharger l'application</a><a href="#contact">Contact</a></nav><div class="footer-bottom"><span>© <?=date('Y')?> <?=$h($church)?></span><a href="/admin/login">Administration</a></div></footer>
 </body>
 </html>

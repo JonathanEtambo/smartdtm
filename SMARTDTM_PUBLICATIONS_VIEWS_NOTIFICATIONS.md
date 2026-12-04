@@ -4,7 +4,7 @@
 
 - L'accueil Flutter présente My DTM dans un panneau dédié avec accès direct au profil. Les pensées publiées sont déjà affichées sous ce panneau. Elles sont maintenant rechargées lors des actualisations de l'accueil ; une nouvelle pensée déclenche un message dans l'application **si elle est ouverte sur l'accueil**.
 - Le démarrage effectif du lecteur enregistre une vue SmartDTM pour une rediffusion hébergée ou un direct YouTube officiel regardé dans l'application. Les pages Web des rediffusions enregistrent aussi une vue au démarrage. Les tentatives répétées avec le même identifiant d'événement ne rajoutent pas de vue. L'API contrôle l'église et la publication du média, et limite le débit des requêtes.
-- Le nombre de vues est exposé dans les réponses des rediffusions et des directs, puis affiché dans le détail vidéo, les playlists, le lecteur de direct et les pages Web des rediffusions. Il s'agit des **démarrages de lecture dans SmartDTM**, pas des vues globales YouTube ni des spectateurs simultanés.
+- Le nombre de vues est exposé dans les réponses des rediffusions et des directs, puis affiché dans le détail vidéo, les playlists, le lecteur de direct, les pages Web des rediffusions et le suivi administratif d'une vidéo. Il s'agit des **démarrages de lecture dans SmartDTM**, pas des vues globales YouTube ni des spectateurs simultanés.
 
 ## Migration préparée
 

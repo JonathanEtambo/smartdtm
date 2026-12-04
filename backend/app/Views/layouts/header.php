@@ -19,6 +19,7 @@ $menu = [
     ['Demandes de prière', '/admin/client/prayers', 'client.private', 'Communauté'],
     ['Administrateurs', '/admin/users', 'users.manage', 'Administration'],
     ['Paramètres de l’église', '/admin/settings', 'settings.manage', 'Administration'],
+    ['Applications & Versions', '/admin/app-releases', 'app_releases.manage', 'Administration'],
     ['Journaux', '/admin/audit', 'audit.view', 'Administration'],
 ];
 ?>

@@ -21,7 +21,7 @@ void main() {
       'https://example.trycloudflare.com/live/TV/index.m3u8?cookieCheck=1',
     );
   });
-  const config = ApiConfig(baseUrl: 'https://live.fermekilo6.com/api/v1');
+  const config = ApiConfig(baseUrl: 'https://eglisedtm.org/api/v1');
 
   test(
     'Channel.fromJson tolerates missing optional fields and unknown status',
@@ -64,7 +64,7 @@ void main() {
   test('relative uploaded replay URL resolves against public backend', () {
     expect(
       MediaUrlResolver.normalize('/uploads/replays/test.mp4', config: config),
-      'https://live.fermekilo6.com/uploads/replays/test.mp4',
+      'https://eglisedtm.org/uploads/replays/test.mp4',
     );
   });
 

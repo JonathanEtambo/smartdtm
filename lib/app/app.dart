@@ -33,7 +33,9 @@ class _ChbpAppState extends ConsumerState<ChbpApp> {
   }
 
   Future<void> _openShare(Uri uri) async {
-    final isWeb = uri.scheme == 'https' && uri.host == 'live.fermekilo6.com' && uri.pathSegments.length == 2 && uri.pathSegments.first == 'v';
+    final isWeb = uri.scheme == 'https' &&
+        (uri.host == 'eglisedtm.org' || uri.host == 'live.fermekilo6.com') &&
+        uri.pathSegments.length == 2 && uri.pathSegments.first == 'v';
     final isScheme = uri.scheme == 'smartdtm' && uri.host == 'v' && uri.pathSegments.length == 1;
     if ((!isWeb && !isScheme) || uri.hasQuery || uri.hasFragment) return;
     final code = isWeb ? uri.pathSegments.last : uri.pathSegments.single;

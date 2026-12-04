@@ -17,21 +17,25 @@ class ApiConfig {
         baseUrl: 'http://10.0.2.2:8080/api/v1',
       ),
       AppEnvironment.development => const ApiConfig(baseUrl: ''),
-      AppEnvironment.production => const ApiConfig(baseUrl: ''),
+      AppEnvironment.production => const ApiConfig(
+        baseUrl: 'https://eglisedtm.org/api/v1',
+      ),
     };
   }
 }
 
-/// The VOD catalogue is deployed independently from the SmartDTM client API.
-/// An empty value deliberately shows an unavailable catalogue until its API
-/// has been verified and configured.
+/// Production VOD requests use the public SmartDTM domain. Build-time values
+/// can still point to another authorized environment.
 class VodConfig {
   const VodConfig._();
   static const siteUrl = String.fromEnvironment(
     'SMARTDTM_VOD_SITE_URL',
-    defaultValue: 'https://live.fermekilo6.com',
+    defaultValue: 'https://eglisedtm.org',
   );
-  static const apiBaseUrl = String.fromEnvironment('SMARTDTM_VOD_API_BASE_URL');
+  static const apiBaseUrl = String.fromEnvironment(
+    'SMARTDTM_VOD_API_BASE_URL',
+    defaultValue: 'https://eglisedtm.org/api/v1',
+  );
 }
 
 const _environmentName = String.fromEnvironment(

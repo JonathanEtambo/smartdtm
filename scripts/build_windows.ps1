@@ -28,3 +28,6 @@ flutter build windows --release --dart-define=APP_ENV=production `
     "--dart-define=SMARTDTM_VOD_SITE_URL=$VodSiteUrl" `
     "--dart-define=SMARTDTM_YOUTUBE_API_BASE_URL=$YoutubeApiBaseUrl" `
     "--dart-define=SMARTDTM_PLAYER_ORIGIN=$PlayerOrigin" @args
+if ($LASTEXITCODE -ne 0) {
+    throw "La compilation Windows a échoué (code $LASTEXITCODE)."
+}

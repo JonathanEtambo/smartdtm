@@ -26,6 +26,9 @@ use Chbp\Controllers\MemberMediaController;
 use Chbp\Controllers\ThoughtsController;
 use Chbp\Controllers\Admin\VodPlaylistController;
 use Chbp\Repositories\VodPlaylistRepository;
+use Chbp\Controllers\Admin\AppReleaseController;
+use Chbp\Controllers\AppReleasePublicController;
+use Chbp\Repositories\AppReleaseRepository;
 
 if(PHP_SAPI!=='cli'){
     ini_set('display_errors','0');
@@ -65,6 +68,7 @@ $fixedTenant=(int)($config['church_tenant_id']??0);
 $tenant=$fixedTenant>0?$fixedTenant:max(1,(int)($_SESSION['user']['tenant_id']??1));
 if($fixedTenant>0&&str_starts_with($path,'/admin')&&isset($_SESSION['user']['tenant_id'])&&(int)$_SESSION['user']['tenant_id']!==$fixedTenant)Response::view('errors/403',[],403);
 if($fixedTenant<1&&((str_starts_with($path,'/api/v1')&&$path!=='/api/v1/health')||str_starts_with($path,'/api/youtube')))Response::error('CHURCH_NOT_CONFIGURED','Le contexte SmartDTM doit être configuré.',503);
+if($fixedTenant<1&&($path==='/telecharger'||str_starts_with($path,'/download/')))Response::view('errors/500',[],503);
 if($path==='/api/v1/media/views'&&$method==='POST'){
     header('Cache-Control: no-store, private');
     if((int)($_SERVER['CONTENT_LENGTH']??0)>512)Response::error('VALIDATION_ERROR','Événement de lecture invalide.',422);
@@ -156,11 +160,14 @@ if($path==='/api/v1/channels'&&$method==='GET'){
     Response::json($channels,200,['count'=>count($channels),'generated_at'=>date(DATE_ATOM)]);
 }
 if($path==='/api/v1/health')Response::json(['status'=>'ok','api'=>true,'database'=>true]);
+if($path==='/api/v1/app-releases/latest'&&$method==='GET')(new AppReleasePublicController($db,$config))->latest($tenant);
 if(str_starts_with($path,'/api/v1')){header('Cache-Control: public, max-age=60, must-revalidate');$repo=new ContentRepository($db,$config['languages'],$config['default_language']);$route=substr($path,7)?:'/';$lang=ApiLanguage::resolve($_GET,$config['languages'],$config['default_language']);if($route==='/config')Response::json(['platform_name'=>$config['name'],'default_language'=>$config['default_language'],'languages'=>$config['languages'],'features'=>['live'=>true,'replays'=>true,'news'=>true]]);if($route==='/channels')Response::json($repo->channels($tenant));if($route==='/programs')Response::json($repo->programs($tenant,$_GET),200,['page'=>max(1,(int)($_GET['page']??1)),'per_page'=>min(100,max(1,(int)($_GET['per_page']??20)))]);if($route==='/replays')Response::json($repo->replays($tenant,$_GET));if($route==='/categories')Response::json($repo->categories($tenant,$lang));if($route==='/news')Response::json($repo->news($tenant,$_GET));if($route==='/search'){if(mb_strlen(trim($_GET['q']??''))<2)Response::error('VALIDATION_ERROR','La recherche doit contenir au moins 2 caractères.',422);Response::json($repo->search($tenant,trim($_GET['q']),$lang));}if(preg_match('#^/channels/(\d+)/live$#',$route,$m)){($live=$repo->live($tenant,(int)$m[1]))?Response::json($live):Response::error('RESOURCE_NOT_FOUND','La ressource demandée est introuvable.',404);}if(preg_match('#^/(channels|programs|replays|news)/(\d+)$#',$route,$m)){($item=$repo->find($m[1],$tenant,(int)$m[2]))?Response::json($item):Response::error('RESOURCE_NOT_FOUND','La ressource demandée est introuvable.',404);}if($route==='/home'){$channels=$repo->channels($tenant);$channel=$channels[0]??null;$live=$channel?$repo->live($tenant,(int)$channel['id']):null;Response::json(['tenant'=>['id'=>$tenant],'channel'=>$channel,'live'=>$live,'current_program'=>$live['current_program']??null,'next_program'=>$live['next_program']??null,'continue_watching'=>null,'recent_replays'=>$repo->replays($tenant,['per_page'=>6,'language'=>$lang]),'featured_replays'=>[],'popular_replays'=>[],'today_programs'=>$repo->programs($tenant,['date'=>date('Y-m-d'),'language'=>$lang]),'categories'=>$repo->categories($tenant,$lang),'featured_news'=>$repo->news($tenant,['per_page'=>5,'language'=>$lang])]);}Response::error('ENDPOINT_NOT_FOUND','Endpoint introuvable.',404);}
 header('Cache-Control: no-store, private');
+if($path==='/telecharger'&&$method==='GET')(new AppReleasePublicController($db,$config))->page($tenant);
+if(in_array($method,['GET','HEAD'],true)&&preg_match('#^/download/(android|windows)/(latest|[1-9][0-9]*)$#D',$path,$m))(new AppReleasePublicController($db,$config))->download($tenant,$m[1],$m[2]==='latest'?null:(int)$m[2],$method==='HEAD');
 if($path==='/'&&$method==='GET'){
     $churchId=(int)($config['church_tenant_id']??0);
-    $home=['configured'=>$churchId>0,'church'=>[],'contact'=>[],'announcements'=>[],'thoughts'=>[],'programs'=>[],'live'=>[],'upcoming_live'=>[],'replays'=>[],'playlists'=>[],'errors'=>[]];
+    $home=['configured'=>$churchId>0,'church'=>[],'contact'=>[],'announcements'=>[],'thoughts'=>[],'programs'=>[],'live'=>[],'upcoming_live'=>[],'replays'=>[],'playlists'=>[],'app_releases'=>['android'=>null,'windows'=>null],'errors'=>[]];
     if($churchId>0){
         try{$s=$db->prepare('SELECT id,name FROM tenants WHERE id=:id LIMIT 1');$s->execute(['id'=>$churchId]);$home['church']=$s->fetch()?:[];}catch(Throwable $e){error_log('request_id='.$requestId.' home church '.get_debug_type($e));}
         try{$home['contact']=(new \Chbp\Repositories\ClientFeaturesRepository($db))->contact($churchId);}catch(Throwable $e){error_log('request_id='.$requestId.' home contact '.get_debug_type($e));}
@@ -170,6 +177,7 @@ if($path==='/'&&$method==='GET'){
         try{$youtube=new \Chbp\Repositories\YouTubeRepository($db);$home['live']=$youtube->catalog($churchId,['type'=>'live','per_page'=>3])['items'];$home['upcoming_live']=$youtube->catalog($churchId,['type'=>'upcoming','per_page'=>6])['items'];}catch(Throwable $e){error_log('request_id='.$requestId.' home youtube '.get_debug_type($e));$home['errors'][]='directs';}
         try{$home['replays']=(new ContentRepository($db,$config['languages'],$config['default_language']))->replays($churchId,['per_page'=>6]);}catch(Throwable $e){error_log('request_id='.$requestId.' home replays '.get_debug_type($e));$home['errors'][]='vidéos';}
         try{$home['playlists']=(new VodPlaylistRepository($db))->publicList($churchId);}catch(Throwable $e){error_log('request_id='.$requestId.' home playlists '.get_debug_type($e));}
+        try{$releaseRepo=new AppReleaseRepository($db);$releaseStorage=new \Chbp\Services\AppReleaseStorage($config['app_releases']['private_root'],$config['app_releases']['staging_root'],$config['app_releases']['public_root']);foreach(['android','windows'] as $platform){$release=$releaseRepo->latest($churchId,$platform);$home['app_releases'][$platform]=$release&&$releaseStorage->available($release)?$release:null;}}catch(Throwable $e){error_log('request_id='.$requestId.' home app releases '.get_debug_type($e));}
     }
     Response::view('public/home',compact('home'));
 }
@@ -210,6 +218,13 @@ if($path==='/admin/login'&&$method==='GET')Response::view('auth/login',['csrf'=>
 if($path==='/admin/login'&&$method==='POST'){Csrf::enforce();$auth=new AuthService($db);if($auth->attempt($_POST['email']??'',$_POST['password']??'',$_SERVER['REMOTE_ADDR']??'')){header('Location: /admin');exit;}Response::view('auth/login',['csrf'=>Csrf::token(),'error'=>'Identifiants invalides ou compte temporairement verrouillé.'],422);}
 if($path==='/admin/logout'&&$method==='POST'){Csrf::enforce();(new AuthService($db))->logout($_SERVER['REMOTE_ADDR']??'');header('Location: /admin/login');exit;}
 Permission::enforce('dashboard.view');
+if(str_starts_with($path,'/admin/app-releases')){
+    $releaseAdmin=new AppReleaseController($db,$config,new AuditService($db));
+    if($path==='/admin/app-releases'&&$method==='GET')$releaseAdmin->index();
+    if($path==='/admin/app-releases/upload'&&$method==='POST')$releaseAdmin->import();
+    if($path==='/admin/app-releases/import-staged'&&$method==='POST')$releaseAdmin->import(true);
+    if($method==='POST'&&preg_match('#^/admin/app-releases/([1-9][0-9]*)/(publish|archive|rollback)$#D',$path,$m))$releaseAdmin->action((int)$m[1],$m[2]);
+}
 $crud=new CrudController($db,new AdminRepository($db),new AuditService($db));
 $programAdmin=new ProgramController($db,new AuditService($db));
 $replayAdmin=new ReplayController($db,new AuditService($db),new UploadService(),$config);

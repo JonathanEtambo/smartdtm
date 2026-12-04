@@ -18,5 +18,6 @@ $payload = @(
 New-Item -ItemType Directory -Force (Split-Path -Parent $destination) | Out-Null
 ConvertTo-Json -InputObject $payload -Depth 6 | Set-Content -LiteralPath $destination -Encoding utf8
 Write-Host "Fichier généré : $destination"
-Write-Host 'Déployez-le sous https://live.fermekilo6.com/.well-known/assetlinks.json puis vérifiez sa réponse HTTP 200.'
+Write-Host 'Déployez-le sous https://eglisedtm.org/.well-known/assetlinks.json puis vérifiez sa réponse HTTP 200.'
+Write-Host 'Conservez aussi le fichier sur live.fermekilo6.com si les anciens liens /v/ y restent actifs.'
 

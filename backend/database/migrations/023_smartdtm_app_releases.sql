@@ -1,0 +1,26 @@
+-- SmartDTM only. Additive; apply after 022 to the SmartDTM database, never Losambo Connect.
+CREATE TABLE smartdtm_app_releases (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tenant_id BIGINT UNSIGNED NOT NULL,
+  app_key VARCHAR(32) NOT NULL DEFAULT 'smartdtm',
+  platform ENUM('android','windows') NOT NULL,
+  version_name VARCHAR(32) NOT NULL,
+  build_number BIGINT UNSIGNED NOT NULL,
+  channel ENUM('stable','beta') NOT NULL DEFAULT 'stable',
+  release_notes TEXT NOT NULL,
+  minimum_os_version VARCHAR(80) NULL,
+  file_name VARCHAR(180) NOT NULL,
+  storage_key CHAR(68) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  file_size BIGINT UNSIGNED NOT NULL,
+  sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  status ENUM('draft','published','archived') NOT NULL DEFAULT 'draft',
+  completed_transfers BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  published_at DATETIME NULL,
+  created_by BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_smartdtm_app_release_build (tenant_id,app_key,platform,channel,build_number),
+  UNIQUE KEY uq_smartdtm_app_release_key (storage_key),
+  KEY idx_smartdtm_app_release_public (tenant_id,app_key,platform,channel,status,build_number),
+  CONSTRAINT fk_smartdtm_app_release_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

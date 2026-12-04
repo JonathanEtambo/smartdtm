@@ -47,6 +47,12 @@ return [
         'protected_root' => $env('SMARTDTM_VIDEO_PROTECTED_ROOT') ?: dirname(__DIR__).'/storage/private/video-delivery',
         'share_key' => $env('SMARTDTM_SHARE_KEY'),
     ],
+    'app_releases' => [
+        'private_root' => $env('SMARTDTM_APP_RELEASES_PRIVATE_ROOT') ?: dirname(dirname(__DIR__)).'/smartdtm-private/app-releases',
+        'staging_root' => $env('SMARTDTM_APP_RELEASES_STAGING_ROOT') ?: dirname(dirname(__DIR__)).'/smartdtm-private/app-release-staging',
+        'max_bytes' => max(1,min(2048,(int)$env('SMARTDTM_APP_RELEASE_MAX_MB','700')))*1048576,
+        'public_root' => realpath((string)($_SERVER['DOCUMENT_ROOT']??'')) ?: dirname(__DIR__),
+    ],
     'youtube' => [
         'api_key' => $env('YOUTUBE_API_KEY'),
         'enabled' => filter_var($env('YOUTUBE_API_ENABLED', 'false'), FILTER_VALIDATE_BOOL),
