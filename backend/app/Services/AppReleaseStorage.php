@@ -27,11 +27,17 @@ final class AppReleaseStorage {
     public function staged(string $name,string $platform,int $maxBytes):array {
         if(!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,179}\.(apk|exe)$/D',$name)||str_contains($name,'..'))throw new \InvalidArgumentException('STAGED_NAME_INVALID');
         if(strtolower((string)pathinfo($name,PATHINFO_EXTENSION))!==$this->extension($platform))throw new \InvalidArgumentException('FILE_EXTENSION_INVALID');
-        $source=VideoStoragePaths::existingFile($this->stagingRoot,$this->stagingRoot.DIRECTORY_SEPARATOR.$name);
+        return $this->assembled($this->stagingRoot.DIRECTORY_SEPARATOR.$name,$platform,$maxBytes);
+    }
+
+    /** Finalize a file assembled below the private staging root. */
+    public function assembled(string $path,string $platform,int $maxBytes):array {
+        $source=VideoStoragePaths::existingFile($this->stagingRoot,$path);
         $size=filesize($source);if($size===false)throw new \RuntimeException('STAGED_FILE_INVALID');
         $this->assertSize($source,$size,$maxBytes);$this->validate($source,$platform,$size);
         $directory=VideoStoragePaths::ensureDirectory($this->root,[],0700);
-        $this->assertDestinationSpace($directory,$size);
+        $sourceStat=stat($source);$targetStat=stat($directory);
+        if($sourceStat===false||$targetStat===false||$sourceStat['dev']!==$targetStat['dev'])$this->assertDestinationSpace($directory,$size);
         $key=bin2hex(random_bytes(32)).'.'.$this->extension($platform);
         $target=$directory.DIRECTORY_SEPARATOR.$key;
         if(!rename($source,$target))throw new \RuntimeException('STAGED_MOVE_FAILED');

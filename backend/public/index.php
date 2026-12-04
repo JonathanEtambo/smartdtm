@@ -222,6 +222,7 @@ if(str_starts_with($path,'/admin/app-releases')){
     $releaseAdmin=new AppReleaseController($db,$config,new AuditService($db));
     if($path==='/admin/app-releases'&&$method==='GET')$releaseAdmin->index();
     if($path==='/admin/app-releases/upload'&&$method==='POST')$releaseAdmin->import();
+    if($path==='/admin/app-releases/upload-chunk'&&$method==='POST')$releaseAdmin->chunk();
     if($path==='/admin/app-releases/import-staged'&&$method==='POST')$releaseAdmin->import(true);
     if($method==='POST'&&preg_match('#^/admin/app-releases/([1-9][0-9]*)/(publish|archive|rollback)$#D',$path,$m))$releaseAdmin->action((int)$m[1],$m[2]);
 }
